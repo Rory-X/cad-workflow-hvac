@@ -16,6 +16,7 @@ from t30_local import model, live
 from t30_local.jobs import once
 from t30_engine.jobs import copy_new, validate_installation
 from t30_intent import scene
+from workspace_auth import require_scope
 from . import intake, records, evidence, VERSION
 from .host_identity import process_stamp as process_stamp
 
@@ -121,8 +122,11 @@ def verify(job):
     return root, s, p, raw, want
 
 
-def stage(ticket, plan_sha256, review_sha256, confirmation, master=None):
-    require(confirmation == intake.ACCEPT, "仅明确要求可信副本工作包时允许准备")
+def stage(ticket, plan_sha256, review_sha256, confirmation=None, master=None):
+    if confirmation is None:
+        require_scope("modify_project_copy", target=RUNS)
+        confirmation = intake.ACCEPT
+    require(confirmation == intake.ACCEPT, "项目工作包的内部准备类型不匹配")
     model.valid_hash(review_sha256)
     validate_installation()
     s, p, raw, rv = intake.bind(ticket, plan_sha256, master, True)
@@ -400,10 +404,13 @@ def check_challenge(state, d, checksum):
     )
 
 
-def dispatch(job_id, review_sha256, expected_pid, fresh_challenge, challenge_sha256, confirmation):
+def dispatch(job_id, review_sha256, expected_pid, fresh_challenge, challenge_sha256, confirmation=None):
+    if confirmation is None:
+        require_scope("native_cad", target=folder(job_id))
+        confirmation = intake.EXEC
     require(
         confirmation == intake.EXEC and HERE == BASE / "tools/t30_project",
-        "仅明确同意独占合法天正、可信工作副本及具体属性修改后走正式入口",
+        "项目工作包的内部执行类型不匹配",
     )
     live.pid_ok(expected_pid)
     model.valid_hash(review_sha256)

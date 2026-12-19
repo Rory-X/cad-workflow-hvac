@@ -1,6 +1,6 @@
 """Local, model-agnostic T30 component operations, additive to hvac_stage."""
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 READ = (
     "t30_local_capabilities",
     "t30_find_objects",

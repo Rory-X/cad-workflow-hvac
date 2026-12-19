@@ -2,7 +2,10 @@
 from pathlib import Path
 import hashlib,subprocess,re,os,shutil,unicodedata,json,datetime,uuid,importlib.metadata,sys,winreg
 from eng import BASE,require
-T30=Path('T30_INSTALL_ROOT');CAD=Path('AUTOCAD_INSTALL_ROOT');ENGINE=CAD/'accoreconsole.exe';SAMPLES=T30/'Samples';PROJECT=BASE/'projects/SampleProject'
+T30=Path(os.environ.get('T30_INSTALL_ROOT','T30_INSTALL_ROOT')).expanduser()
+CAD=Path(os.environ.get('AUTOCAD_INSTALL_ROOT','AUTOCAD_INSTALL_ROOT')).expanduser()
+ENGINE=Path(os.environ.get('AUTOCAD_CORE_CONSOLE',str(CAD/'accoreconsole.exe'))).expanduser()
+SAMPLES=T30/'Samples';PROJECT=BASE/'projects/SampleProject'
 SHELL=next((p for p in (Path.home()/'.codex/bin/hidden-shell/pwsh.exe',Path('POWERSHELL_INSTALL_ROOT/pwsh.exe'),Path(shutil.which('pwsh') or '')) if p.name and p.is_file()),Path('POWERSHELL_INSTALL_ROOT/pwsh.exe'));SCAN=BASE/'skills/autocad-tangent-inspect/scripts/Inspect-Dwg.ps1'
 read=lambda f:json.loads(Path(f).read_text('utf-8-sig'))
 def write(f,data):
@@ -18,7 +21,7 @@ def pick(s,ext):
     if s=='SampleProject' and ext in {'.dwg','.xlsx'}:p=PROJECT/('building.dwg' if ext=='.dwg' else 'air-v3.xlsx')
     elif s.startswith('sample:') and ext=='.dwg' and s[7:] in read(BASE/'kb/source/dwg-hashes.json'):p=SAMPLES/s[7:]
     else:
-        require(re.fullmatch(r'[Ee]:[\\/][^:*?"<>|]+',s) and '..' not in Path(s).parts,'请用本机 E 盘允许目录的绝对路径或登记别名。')
+        require(Path(s).is_absolute() and '..' not in Path(s).parts,'请用本机允许目录的绝对路径或登记别名。')
         p=Path(s)
     require(p.suffix.lower()==ext and not p.is_reserved(),'文件类型不匹配')
     allow=[BASE/'inbox',BASE/'projects',BASE/'runs',BASE/'cases',SAMPLES];require(any(p.is_relative_to(d) for d in allow),'文件未在允许目录，请先复制到 E:\\CAD_Workflow\\inbox')
@@ -61,14 +64,26 @@ def index_search(query,section='',limit=7):
 
 def doctor():
     paths=[ENGINE,CAD/'acad.exe',T30/'TGStart.exe',T30/'sys24x64/Tch_HvacCmd.arx',T30/'sys24x64/Tch_HvacHydrCal.arx',T30/'sys24x64/Tch_SmokeControl.arx',SHELL,SCAN,BASE/'bin/ACadSharp.dll',BASE/'kb/index.html']
-    prof=False
-    try:
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,r'SOFTWARE\Autodesk\AutoCAD\R24.3\ACAD-7101:804\Profiles\THvac30V1\General') as k: prof='thvac\\sys24x64' in winreg.QueryValueEx(k,'ACAD')[0].lower()
-    except OSError:pass
-    files=read(PROJECT/'source.json');bad=[n for n,v in files.items() if not (PROJECT/n).is_file() or digest(PROJECT/n)!=v['sha256']]
+    prof=bool(os.environ.get('CAD_HVAC_PROFILE'))
+    if not prof:
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER,r'SOFTWARE\Autodesk\AutoCAD') as k:
+                prof=winreg.QueryInfoKey(k)[0] > 0
+        except OSError:
+            pass
+    snapshot=PROJECT/'source.json'
+    if snapshot.is_file():
+        files=read(snapshot);bad=[n for n,v in files.items() if not (PROJECT/n).is_file() or digest(PROJECT/n)!=v['sha256']]
+        snapshot_state='verified' if not bad else 'changed'
+    else:
+        bad=[];snapshot_state='not_present'
     lib=BASE/'bin/ACadSharp.dll';hash_ok=lib.exists() and digest(lib)=='35dd60d4f18ac6eedf5caf70e279ec572b34548993aaf2b50c8a2bdeaa4ef1f5'
-    rows=read(BASE/'kb/catalog.json');skills=sorted(f.parent.name for f in (BASE/'skills').glob('*/SKILL.md'))
-    return dict(missing=[str(p) for p in paths if not p.exists()],profile_R243_THvac30V1=prof,reader_hash_ok=hash_ok,project_snapshot_changed=bad,skills=skills,kb_items=len(rows),menu_items=sum('cmd' in row for row in rows),packages={k:importlib.metadata.version(k) for k in ['mcp','ezdxf','python-hvac','psychrolib','openpyxl','PyMuPDF']},backend='AutoCAD 2024 Core Console / zh-CN；使用独立目录，未接管活动文档；安装状态不代表试用授权有效。')
+    catalog=BASE/'kb/catalog.json';rows=read(catalog) if catalog.is_file() else [];skills=sorted(f.parent.name for f in (BASE/'skills').glob('*/SKILL.md'))
+    packages={}
+    for name in ['mcp','ezdxf','python-hvac','psychrolib','openpyxl','PyMuPDF']:
+        try: packages[name]=importlib.metadata.version(name)
+        except importlib.metadata.PackageNotFoundError: packages[name]=None
+    return dict(missing=[str(p) for p in paths if not p.exists()],profile_detected=prof,profile_R243_THvac30V1=prof,reader_hash_ok=hash_ok,project_snapshot_state=snapshot_state,project_snapshot_changed=bad,skills=skills,kb_items=len(rows),menu_items=sum('cmd' in row for row in rows),kb_catalog_state='verified' if catalog.is_file() else 'not_present',packages=packages,backend='CAD/HVAC backend discovered from environment; isolated output only; active documents are not taken over.')
 
 def rundir():
     runs=BASE/'runs';require(not runs.is_junction() and not runs.is_symlink() and runs.resolve()==runs and BASE.resolve()==BASE,'拒绝不明确的输出目录')

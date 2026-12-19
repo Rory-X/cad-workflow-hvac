@@ -58,4 +58,4 @@ $local='CAD_WORKFLOW_ROOT/skills/tangent-hvac-modeler/scripts/local.py'
 '{"source":"gz-5f-h10","kind":"fcu","zone":"W2"}' | & $py -I -B -X utf8 $local t30_find_objects
 ```
 
-明确需要局部工作包用 `t30_stage_edit`，与面向底图的 `prepare_t30_overlay` 不同。局部写工具 `t30_apply_copy` 只处理本任务独立试件。为了试验不清场、不切换图纸。当前常驻图若有修改，停在只读或预览，不得用确认字符串替代用户许可。
+明确需要局部工作包用 `t30_stage_edit`，与面向底图的 `prepare_t30_overlay` 不同。局部写工具 `t30_apply_copy` 只处理本任务独立试件。为了试验不清场、不切换图纸。当前常驻图若有修改，停在只读或预览；确认字符串只是内部协议，不能替代项目工作区授权。

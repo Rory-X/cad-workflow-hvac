@@ -26,7 +26,7 @@
 
 1. 只问“会怎样、合不合理、影响哪些构件”到此停止。获准准备试件才向 `t30_stage_edit` 传入**原预览参数**加 `plan_sha256` 和新 `request_id`（8–64 位字母、数字、短横或下划线）。同一意图和编号只建一份；`base.dwg` 仍是原图，`projection.json` 的 before/after 只是投影。一次一项操作；不能用多个任务伪装成同一事务。
 2. `plan_only` 或 `blocking` 非空时，不尝试执行，不改用脚本绕过。`core_copy` 仅 `demo-a/b` 普通文字内容或普通文字/直线平移；`t30_isolated` 是新适配器试验，**H13 已有三项自动通过、一项界面恢复的独立证据**（具体版本见 [H13+](assembly.md)，不代表任意原生动作通过）。当前支持的是登记别名的独立试验，不是编辑用户项目图。已存在的工作图和已经保存过的新版本不能被工具覆盖。
-3. 确认用户明确批准了具体修改和独立副本验证后，`t30_apply_copy(job_id,plan_sha256,confirmation)` 对普通样图使用 `CREATE_DEMO_COPY`。原生试件另需用户确认合法授权、专用零文档空闲实例、同意独占和不干预，并传刚核验的 `expected_pid` 与 `ISOLATED_T30_COPY`。**确认字段不是用户许可。** 不主动关闭任何已有文档、不重启 CAD。测试仅打开本任务工作副本，核对初态后写属性、保存并只读重开，出现问题停止。不能把旧实验结果或模拟回放当成此版本通过。
+3. 用户在项目接入阶段完成一次工作区授权后，`t30_apply_copy(job_id,plan_sha256)` 可对普通样图自动使用内部 `CREATE_DEMO_COPY`。原生试件仍需合法软件、专用零文档空闲实例、独占和不干预，并传刚核验的 `expected_pid`；`ISOLATED_T30_COPY` 只作为内部协议，不是用户交互口令。不会主动关闭已有文档或重启 CAD。测试仅打开本任务工作副本，核对初态后写属性、保存并只读重开，出现问题停止。不能把旧实验结果或模拟回放当成此版本通过。
 4. 查 `t30_job_status(job_id)`。`preview_only`、`staged` 未执行；`started_or_unknown`、`stopped_check_files` 不确认成功，保留现场，不自动重试。只有 `verified_copy`、回执和 `result.dwg` 摘要都匹配才报告已验证副本；不可拿 `work.dwg` 临时文件交付。
 5. `t30_compare_objects` 接收同源 `source,candidate,source_sha256,candidate_sha256,allowed_handles`；先看增删、意外和漏改，再查具体字段，`native_unchecked>0` 表示没有双边专业属性依据。不要将按句柄的普通索引核对解释为全图几何或 T30 系统选择通过。局部编辑不自动更新外部计算书、全部图面标签或新风及消防资料。
 

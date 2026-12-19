@@ -45,10 +45,10 @@ def install(app, ro, new, exclusive):
         ticket: dict,
         plan_sha256: Digest,
         review_sha256: Digest,
-        confirmation: Literal["H16_PREPARE_TRUSTED_PROJECT_COPY"],
+        confirmation: Literal["H16_PREPARE_TRUSTED_PROJECT_COPY"] | None = None,
         master: dict | None = None,
     ) -> dict:
-        """仅明确要求准备本项可信新工程试验时，按锁定预案建独立未改动工作包；不接管 CAD。同源同改动复用，不能另开重试。"""
+        """准备可信新工程工作包。项目工作区完成一次授权后可省略内部 confirmation；不接管 CAD。同源同改动复用，不能另开重试。"""
         with exclusive():
             return jobs.stage(ticket, plan_sha256, review_sha256, confirmation, master)
 
@@ -59,9 +59,9 @@ def install(app, ro, new, exclusive):
         expected_pid: Pid,
         fresh_challenge: dict,
         challenge_sha256: Digest,
-        confirmation: Literal["H16_AUTHORIZED_EMPTY_T30_PROPERTY_COPY"],
+        confirmation: Literal["H16_AUTHORIZED_EMPTY_T30_PROPERTY_COPY"] | None = None,
     ) -> dict:
-        """新工程首次实写实验入口。须用户明确同意有效许可、可信副本、逐项盘管改代号或风口及上游改量、独占空闲零文档、保存关闭及只读重开。不得用于旧试件。错误或超时只查状态严禁重发。"""
+        """新工程原生写入入口。项目工作区完成一次授权后可省略内部 confirmation；仍要求合法软件、可信副本、独占空闲零文档、保存关闭及只读重开。不得用于旧试件。错误或超时只查状态严禁重发。"""
         with exclusive():
             return jobs.dispatch(
                 job_id, review_sha256, expected_pid, fresh_challenge, challenge_sha256, confirmation

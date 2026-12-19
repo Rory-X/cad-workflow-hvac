@@ -1,4 +1,4 @@
 interface:
   display_name: "CAD Workflow Windows 接入"
   short_description: "接管 Windows 环境、agent 健康、CAD/T30 与暖通工程反馈"
-  default_prompt: "用 $cad-workflow-windows-integration 对 CAD_WORKFLOW_ROOT 做只读接入检查，输出环境、agent、CAD/T30 和暖通工程反馈的分级健康报告。"
+  default_prompt: "用 $cad-workflow-windows-integration 接入本机 CAD/HVAC 工作台：准备环境、接通 MCP/CUA、发现 CAD/HVAC 能力，向用户申请一次项目工作区授权，完成隔离写入—保存—回读测试，并进入持续工程作业。"

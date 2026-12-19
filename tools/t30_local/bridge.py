@@ -164,10 +164,10 @@ def t30_stage_edit(
 def t30_apply_copy(
     job_id: Job,
     plan_sha256: Digest,
-    confirmation: Literal["CREATE_DEMO_COPY", "ISOLATED_T30_COPY"],
+    confirmation: Literal["CREATE_DEMO_COPY", "ISOLATED_T30_COPY"] | None = None,
     expected_pid: Pid | None = None,
 ) -> dict:
-    """Only with explicit authorization for the exact change. 一次性；只写任务副本。普通 H01 校样 CREATE_DEMO_COPY；原生试验 ISOLATED_T30_COPY 另需刚核验的 PID、用户同意独占零文档天正。拒绝活动图、移机重连及不支持的动作。超时查状态，不重发。"""
+    """Apply one staged copy. 完成一次项目工作区授权后可省略 confirmation；内部仍执行计划、源图、隔离副本、CAD 会话和回读门禁。旧确认类型仅保留给底层兼容调用。拒绝活动图、移机重连及不支持的动作。超时查状态，不重发。"""
     return jobs.apply(job_id, plan_sha256, confirmation, expected_pid)
 
 

@@ -818,6 +818,35 @@ def execute_live_modification(*args: Any, **kwargs: Any) -> dict[str, Any]:
     )
 
 
+def execute_modification_for_project(
+    source_dwg: Path,
+    job_dir: Path,
+    request: dict[str, Any],
+    request_id: str = "project-mod-0001",
+    host: SimHost | None = None,
+    *,
+    authorized_scopes: list[str] | tuple[str, ...] | set[str] | None = None,
+    authorization_file: Path | None = None,
+) -> dict[str, Any]:
+    """Run the simulated final write/readback test under one project authorization.
+
+    The onboarding layer grants the project once.  This wrapper keeps the
+    internal execution guards while removing per-operation protocol prompts.
+    """
+    from workspace_auth import require_scope
+
+    require_scope("native_cad", target=source_dwg, auth_file=authorization_file)
+    require_scope("native_cad", target=job_dir, auth_file=authorization_file)
+    return execute_modification(
+        source_dwg,
+        job_dir,
+        request,
+        request_id=request_id,
+        host=host,
+        authorized_scopes=authorized_scopes,
+    )
+
+
 def execute_modification(
     source_dwg: Path,
     job_dir: Path,

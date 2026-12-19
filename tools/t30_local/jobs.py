@@ -14,6 +14,7 @@ from localcad import core
 from .live import execute, pid_ok
 from .model import ALIASES, fingerprint, get, load, valid_hash
 from .plan import delta, preview
+from workspace_auth import require_scope
 
 RUNS = BASE / "runs"
 CORE_CONFIRM = "CREATE_DEMO_COPY"
@@ -368,7 +369,7 @@ def complete(folder, plan, p, details):
     return status(folder.name)
 
 
-def apply(job_id, plan_sha256, confirmation, expected_pid=None):
+def apply(job_id, plan_sha256, confirmation=None, expected_pid=None):
     folder, plan = verified(job_id)
     require(valid_hash(plan_sha256) == plan["plan_sha256"], "必须确认同一个预览")
     require(
@@ -376,8 +377,14 @@ def apply(job_id, plan_sha256, confirmation, expected_pid=None):
         "不可执行的预览；先解决接管或资料缺口",
     )
     native = plan["backend"] == "t30_isolated"
+    # A project-scope grant is requested once by onboarding.  The protocol
+    # literals remain accepted for low-level/backward-compatible callers, but
+    # are no longer required from the user-facing workflow.
+    if confirmation is None:
+        require_scope("native_cad" if native else "modify_project_copy", target=folder)
+        confirmation = NATIVE_CONFIRM if native else CORE_CONFIRM
     if native:
-        require(confirmation == NATIVE_CONFIRM, "仅在用户授权独占空会话后确认原生试验")
+        require(confirmation == NATIVE_CONFIRM, "原生隔离试验的内部确认类型不匹配")
         pid_ok(expected_pid)
         from hvac_stage.resident import call_live
 
