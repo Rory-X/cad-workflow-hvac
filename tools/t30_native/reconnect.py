@@ -746,6 +746,7 @@ def stage_live_reconnect(
     expected_selection: dict[str, Any],
     confirmation: str | None = None,
     user_prepare_confirm: bool = False,
+    project_binding: str | None = None,
 ) -> dict[str, Any]:
     """Phase 1 ONLY: Freeze axial _.STRETCH 3-port reconnect plan & dual-system expected_selection into job_dir/plan.json."""
     from . import executor
@@ -772,7 +773,7 @@ def stage_live_reconnect(
         "expected_selection": deepcopy(expected_selection),
     }
     return executor.prepare_execution(
-        job_dir, source_dwg, payload, confirmation=confirmation, user_prepare_confirm=user_prepare_confirm
+        job_dir, source_dwg, payload, confirmation=confirmation, user_prepare_confirm=user_prepare_confirm, project_binding=project_binding
     )
 
 
@@ -895,6 +896,7 @@ def stage_live_non_axial_reconnect(
     obstacles: list[dict[str, Any]] | None = None,
     confirmation: str | None = None,
     user_prepare_confirm: bool = False,
+    project_binding: str | None = None,
 ) -> dict[str, Any]:
     """Phase 1 ONLY: Freeze non-axial obstacle-avoidance 3-port reconnect plan into job_dir/plan.json."""
     from . import executor
@@ -939,7 +941,7 @@ def stage_live_non_axial_reconnect(
     if obstacles:
         payload["obstacles"] = _validate_obstacles(obstacles)
     return executor.prepare_execution(
-        job_dir, source_dwg, payload, confirmation=confirmation, user_prepare_confirm=user_prepare_confirm
+        job_dir, source_dwg, payload, confirmation=confirmation, user_prepare_confirm=user_prepare_confirm, project_binding=project_binding
     )
 
 
@@ -1148,6 +1150,7 @@ def stage_live_splice_merge(
     relinked_neighbor_handles: list[str] | set[str] | tuple[str, ...] | None = None,
     confirmation: str | None = None,
     user_prepare_confirm: bool = False,
+    project_binding: str | None = None,
 ) -> dict[str, Any]:
     """Phase 1 ONLY: Freeze coaxial splice-merge plan into job_dir/plan.json."""
     from . import executor
@@ -1178,7 +1181,7 @@ def stage_live_splice_merge(
         )
         payload["relinked_neighbor_handles"] = norm_relink
     return executor.prepare_execution(
-        job_dir, source_dwg, payload, confirmation=confirmation, user_prepare_confirm=user_prepare_confirm
+        job_dir, source_dwg, payload, confirmation=confirmation, user_prepare_confirm=user_prepare_confirm, project_binding=project_binding
     )
 
 
@@ -1283,6 +1286,7 @@ def stage_live_gap_repair(
     expected_selection: dict[str, Any],
     confirmation: str | None = None,
     user_prepare_confirm: bool = False,
+    project_binding: str | None = None,
 ) -> dict[str, Any]:
     """Phase 1 ONLY: Freeze rigid gap-repair plan into job_dir/plan.json."""
     from . import executor
@@ -1303,7 +1307,7 @@ def stage_live_gap_repair(
         "expected_selection": deepcopy(expected_selection),
     }
     return executor.prepare_execution(
-        job_dir, source_dwg, payload, confirmation=confirmation, user_prepare_confirm=user_prepare_confirm
+        job_dir, source_dwg, payload, confirmation=confirmation, user_prepare_confirm=user_prepare_confirm, project_binding=project_binding
     )
 
 

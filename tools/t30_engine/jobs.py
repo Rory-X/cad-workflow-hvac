@@ -372,7 +372,7 @@ def validate_installation():
     # manifest entry is checked against the live source in the same loop below.
     require(
         model.fingerprint({n: h for n, h in core.items() if n != "tools/t30_engine/jobs.py"})
-        == "35dad5aa758149abfd4ba8b5d4c1003299882cd76ae3f2287af6cdf86495ab0a",
+        == "c457888fa3d030c53a7b1256a03e4d032e00c8aa93ab2ef7dd03507aad3c6850",
         "执行依赖集合与本版不符",
     )
     for n, expected in core.items():

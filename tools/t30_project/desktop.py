@@ -182,6 +182,7 @@ def perform(state, attempt, app, info, trial, log):
     jobs.validate_source(s, root)
     for i, event in enumerate(p["changes"]):
         require(jobs.process_stamp(pid) == attempt["host_started"], "有新进程或 PID 复用")
+        jobs.check_scope(root, s.source, expected=attempt["grant_binding"])
         change(doc, event, before[event["handle"]], stable, idle, log, i == 0)
     stable()
     doc.Regen(1)
@@ -195,6 +196,7 @@ def perform(state, attempt, app, info, trial, log):
     )
     jobs.validate_source(s, root)
     stable()
+    jobs.check_scope(root, s.source, expected=attempt["grant_binding"])
     log("save")
     doc.Save()
     idle()
@@ -322,6 +324,7 @@ def run(attempt, handoff):
         "任务已有执行痕迹",
     )
     verify_handoff(attempt, handoff, state)
+    jobs.check_scope(root, state[1].source, expected=attempt["grant_binding"])
     once(root / "consumed.json", attempt)
     with (root / "journal.jsonl").open("x", encoding="utf8") as stream:
 

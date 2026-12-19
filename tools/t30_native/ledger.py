@@ -2785,6 +2785,13 @@ def execute_live_t30_transaction(
             "timing": timing,
             "baseline_intact": verify_baseline_recovery(job_dir)["baseline_intact"],
         }
+        grant_binding = _staged_review.get("grant_binding")
+        if grant_binding:
+            from workspace_auth import export_verified
+
+            receipt["project_output"] = export_verified(
+                source_path, job_dir, grant_binding, receipt["result_sha256"], native=True
+            )
         receipt_path = job_dir / "receipt.json"
         once_json(receipt_path, receipt)
         if not is_mock:

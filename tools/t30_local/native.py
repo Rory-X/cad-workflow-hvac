@@ -10,7 +10,7 @@ import time
 from eng import require
 from hvac_stage.store import regular, sha
 
-from .jobs import complete, copy_input, once, read_job, verified
+from .jobs import check_job_scope, complete, copy_input, once, read_job, verified
 from .live import get_live, guard, host, ids, match
 from .model import ALIASES, fingerprint, load
 
@@ -142,6 +142,7 @@ def modify(o, item, ref):
 
 def apply_in_host(job, key, pid, token):
     root, plan = verified(job)
+    check_job_scope(root, plan)
     attempt = read_job(root, "attempt.json")
     require(
         attempt["attempt"] == token
@@ -185,6 +186,7 @@ def apply_in_host(job, key, pid, token):
             "基准在执行前发生变化",
         )
         for c in plan["changes"]:
+            check_job_scope(root, plan)
             stable()
             h = c["handle"]
             modify(d.HandleToObject(h), c, m["rows"][h])
@@ -193,6 +195,7 @@ def apply_in_host(job, key, pid, token):
         equal_measurements(want, after)
         stable()
         require(sha(regular(p)) == plan["source_sha256"], "保存前副本变化")
+        check_job_scope(root, plan)
         d.Save()
         trial.wait_idle(app)
         stable()

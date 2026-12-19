@@ -16,7 +16,7 @@ from t30_local import model, live
 from t30_local.jobs import once
 from t30_engine.jobs import copy_new, validate_installation
 from t30_intent import scene
-from workspace_auth import require_scope
+import workspace_auth as access
 from . import intake, records, evidence, VERSION
 from .host_identity import process_stamp as process_stamp
 
@@ -101,7 +101,7 @@ def validate_source(s, root):
 
 def verify(job):
     root = folder(job)
-    req = closed(read(root, "request.json"), ["ticket", "plan_sha256", "master", "review_sha256"])
+    req = closed(read(root, "request.json"), ["ticket", "plan_sha256", "master", "review_sha256"], ["grant_binding"])
     m = read(root, "manifest.json")
     review = read(root, "review.json")
     require(
@@ -123,17 +123,18 @@ def verify(job):
 
 
 def stage(ticket, plan_sha256, review_sha256, confirmation=None, master=None):
-    if confirmation is None:
-        require_scope("modify_project_copy", target=RUNS)
-        confirmation = intake.ACCEPT
-    require(confirmation == intake.ACCEPT, "项目工作包的内部准备类型不匹配")
+    require(confirmation is None or confirmation == intake.ACCEPT, '工作包类型不符')
+    require(type(ticket) is dict and type(ticket.get('source')) is str, '请输入本项目图纸')
+    grant = access.require_project(source=ticket['source'], native=True)
     model.valid_hash(review_sha256)
     validate_installation()
     s, p, raw, rv = intake.bind(ticket, plan_sha256, master, True)
     require(rv["review_sha256"] == review_sha256, "复核摘要不一致")
     job = intake.physical_job(s.sha, p["changes"])
     root = folder(job, False)
+    access.require_project(source=s.source, binding=grant.binding, native=True)
     if os.path.lexists(root):
+        check_scope(root, s.source)
         response = status(job)
         require(
             response.get("review_sha256") == review_sha256,
@@ -145,10 +146,11 @@ def stage(ticket, plan_sha256, review_sha256, confirmation=None, master=None):
     copy_new(intake.eligible_source(s.source, s.sha), root / "base.dwg", s.sha)
     once(
         root / "request.json",
-        dict(ticket=ticket, plan_sha256=plan_sha256, master=master, review_sha256=review_sha256),
+        dict(ticket=ticket, plan_sha256=plan_sha256, master=master, review_sha256=review_sha256, grant_binding=grant.binding),
     )
     once(root / "review.json", rv)
     once(root / "manifest.json", manifest(root, rv))
+    check_scope(root, s.source)
     return {**status(job), "reused": False}
 
 
@@ -328,12 +330,20 @@ def status(job_id):
     return {**out, "state": state, "reason": reason}
 
 
+def check_scope(root, source, *, expected=None):
+    binding = read(root, 'request.json').get('grant_binding')
+    require(isinstance(binding, str) and (expected is None or binding == expected), '项目授权记录不一致。')
+    return access.require_project(source=source, native=True, binding=binding)
+
+
 def permit(job_id, review_sha256, expected_pid):
     from hvac_stage.resident import call_live
 
+    access.require_project(native=True)
     validate_installation()
     model.valid_hash(review_sha256)
     root, s, p, raw, rv = verify(job_id)
+    grant = check_scope(root, s.source)
     require(
         listing(root) == BASE_FILES and rv["review_sha256"] == review_sha256,
         "任务非初始状态或版本不符，不得重发",
@@ -354,6 +364,7 @@ def permit(job_id, review_sha256, expected_pid):
     )
     now = time.time_ns() // 1_000_000
     payload = dict(
+        grant_binding=grant.binding,
         job_id=job_id,
         pid=expected_pid,
         host_started=stamp,
@@ -369,7 +380,7 @@ def permit(job_id, review_sha256, expected_pid):
         valid_seconds=90,
         changes=p["changes"],
         can_write=False,
-        scope="仅确认当前未打开图纸的专用会话，不是许可或用户同意。90 秒内且已获本次具体同意才可提交一次。",
+        scope="仅确认当前未打开图纸的专用会话，不是许可或用户同意。仅在同一项目授权内有效，90 秒内一次提交。",
     )
 
 
@@ -384,11 +395,14 @@ def check_challenge(state, d, checksum):
             "review_sha256",
             "manifest_sha256",
             "issued_ms",
+            "grant_binding",
             "plan_sha256",
             "release",
         ],
     )
     model.valid_hash(checksum)
+    model.valid_hash(d["grant_binding"])
+    check_scope(root, s.source, expected=d["grant_binding"])
     live.pid_ok(d["pid"])
     require(
         type(d["issued_ms"]) is int
@@ -405,13 +419,9 @@ def check_challenge(state, d, checksum):
 
 
 def dispatch(job_id, review_sha256, expected_pid, fresh_challenge, challenge_sha256, confirmation=None):
-    if confirmation is None:
-        require_scope("native_cad", target=folder(job_id))
-        confirmation = intake.EXEC
-    require(
-        confirmation == intake.EXEC and HERE == BASE / "tools/t30_project",
-        "项目工作包的内部执行类型不匹配",
-    )
+    require((confirmation is None or confirmation == intake.EXEC) and HERE == BASE / 'tools/t30_project',
+            '项目工作包的内部执行类型不匹配')
+    access.require_project(native=True)
     live.pid_ok(expected_pid)
     model.valid_hash(review_sha256)
     validate_installation()
@@ -461,6 +471,9 @@ def dispatch(job_id, review_sha256, expected_pid, fresh_challenge, challenge_sha
         require(proc.returncode == 0 and json.loads(proc.stdout).get("ok") is True, "执行未确认")
         out = status(job_id)
         require(out["verified_output"], "回执未核成")
+        out['project_result'] = access.export_verified(
+            state[1].source, root, fresh_challenge['grant_binding'], out['receipt']['result_sha256'], native=True
+        )
         return out
     except Exception as exc:
         if not os.path.lexists(root / "receipt.json") and not os.path.lexists(root / "failure.json"):

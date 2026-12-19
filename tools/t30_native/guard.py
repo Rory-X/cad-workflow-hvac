@@ -233,9 +233,9 @@ def verify_host_identity(
     allow_live_pid: bool = False,
 ) -> dict[str, Any]:
     """Dual-snapshot host identity verification. Rejects PID reuse, switch, elevation, or -1."""
-    require(type(expected_pid) is int and 0 < expected_pid < 2**32, "PID 必须为正整数")
     if expected_pid == LOCKED_LIVE_PID and not allow_live_pid:
         raise PermissionError(f"安全禁止接触活动只读 AutoCAD 进程 PID {LOCKED_LIVE_PID}")
+    require(type(expected_pid) is int and 0 < expected_pid < 2**32, "PID 必须为正整数")
     prov = provider if provider is not None else WindowsSnapshotProvider()
 
     _unique_live_pid(prov.scan(), expected_pid)
@@ -384,6 +384,19 @@ def _verify_manifest_files_on_disk(job_dir: Path, manifest: dict[str, Any]) -> N
         require(sha256_file(p) == files[rel], f"工作包文件 {rel} 摘要与清单不符，疑似篡改")
 
 
+def _validate_project_binding(source_path: Path, binding: str | None):
+    """Validate the optional one-time project grant without exposing a write password."""
+    if binding is None:
+        return None
+    require(isinstance(binding, str) and re.fullmatch(r"[0-9a-f]{64}", binding),
+            "工作包中的项目授权绑定格式不合法")
+    try:
+        from workspace_auth import require_project
+    except Exception as exc:
+        raise PermissionError("项目授权模块不可用，拒绝原生执行") from exc
+    return require_project(source=source_path, binding=binding, native=True)
+
+
 class ExecutionGate:
     """Strict 2-phase authorization & single-shot idempotent execution gate."""
 
@@ -394,6 +407,7 @@ class ExecutionGate:
         plan_payload: dict[str, Any],
         confirmation: str | None = None,
         *,
+        project_binding: str | None = None,
         user_prepare_confirm: bool = False,
         registry_path: Path | None = None,
         batch_key: str | tuple[str, str] | list[str] | None = None,
@@ -404,6 +418,11 @@ class ExecutionGate:
             raise PermissionError("拒绝未获明确布尔准备批准 (user_prepare_confirm is True) 的第 1 阶段工作包创建")
         if not isinstance(confirmation, str) or not confirmation:
             raise PermissionError("缺少明确的第 1 阶段准备确认口令 (CONFIRM_PREPARE)，拒绝创建工作包")
+        if project_binding is None and isinstance(plan_payload.get("project_binding"), str):
+            project_binding = plan_payload["project_binding"]
+        if project_binding is not None:
+            require(isinstance(project_binding, str) and re.fullmatch(r"[0-9a-f]{64}", project_binding),
+                    "项目授权绑定格式不合法")
         reject_retired_token(job_dir.name)
         reject_retired_token(confirmation)
         if confirmation != CONFIRM_PREPARE:
@@ -412,6 +431,18 @@ class ExecutionGate:
         job_dir.mkdir(parents=True, exist_ok=False)
 
         baseline = capture_baseline(source_path, job_dir)
+        if project_binding is None:
+            # A completed project grant is an internal binding, not a user-facing
+            # password. Use it automatically when the source is inside that grant.
+            try:
+                from workspace_auth import require_project
+
+                project_binding = require_project(
+                    source=Path(baseline["source_path"]), native=True
+                ).binding
+            except PermissionError:
+                project_binding = None
+        _validate_project_binding(Path(baseline["source_path"]), project_binding)
         require("plan_sha256" not in plan_payload, "plan_payload 禁止占用保留键 plan_sha256")
         plan_body = dict(plan_payload)
         plan_body["source_sha256"] = baseline["source_sha256"]
@@ -423,6 +454,8 @@ class ExecutionGate:
             "plan_sha256": plan_sha,
             "can_write": False,
         }
+        if project_binding is not None:
+            review["grant_binding"] = project_binding
         review_sha = fingerprint(review)
         review["review_sha256"] = review_sha
 
@@ -505,7 +538,19 @@ class ExecutionGate:
             current_src_sha == manifest["source_sha256"] == baseline["source_sha256"] == plan.get("source_sha256"),
             "当前源图纸版本摘要与准备阶段冻结版本不符，禁止继续授权或执行",
         )
+        _validate_project_binding(source_path, review.get("grant_binding"))
         return plan, review, manifest
+
+    @staticmethod
+    def project_authorization(
+        job_dir: Path, expected_review_sha256: str, expected_plan_sha256: str | None = None
+    ):
+        """Reload a staged job and return its active project grant, if it has one."""
+        _plan, review, _manifest = ExecutionGate.load_verified_staged_plan(
+            job_dir, expected_review_sha256, expected_plan_sha256=expected_plan_sha256
+        )
+        baseline = read_json(check_regular_file(job_dir / "baseline.json"))
+        return _validate_project_binding(Path(baseline["source_path"]), review.get("grant_binding"))
 
     @staticmethod
     def issue_challenge(

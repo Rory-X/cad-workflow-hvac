@@ -14,9 +14,11 @@
 2. `t30_project_review(ticket,plan_sha256,master?)` 使用上一项**意图预案**而非旧适配器指纹。仅可改唯一盘管 `rename_fcu` 的 S5，或已接完整送风网络的风口 `set_flow`、指定房号 `room_total/room_each` 及其上游直管 R27。改量须单区、最多 32 个末端、合计至多 128 项。独立回算所有共段及分风，核原生属性、目标图层、文件内外部参照线索和全部已读实体记录。`can_prepare=false` 时不可准备；`true` 也不代表接管权限或设计核准。`review_sha256` 与前一步 `plan_sha256` 必须区分。`can_write=false` 表示复核本身不写。
 3. 完成一次项目工作区授权后，`t30_project_stage(ticket,plan_sha256,review_sha256)` 可准备任务副本；内部 `H16_PREPARE_TRUSTED_PROJECT_COPY` 仅是协议类型。这是文件动作，不连接 CAD。`project-…` 任务按源版次与实际变更清单去重，改说法、换路径不产生可重试的任务。任务最初仅有 `base.dwg`、`request.json`、`review.json`、`manifest.json`。不要编辑它们。查 `t30_project_status(job_id)`；只有 `staged` 且摘要、目标和状态一致才考虑下一步。
 
-## 3. 真实写入必须单独获批
+## 3. 真实写入使用一次项目授权
 
-用户须明确同意**该可信副本、具体逐项修改及上游影响、有效许可、临时独占唯一空闲零文档天正、不干预、工作副本保存/关闭与只读重开**。任何一点不明停在上一步。以一次合并确认说明完整作用范围；同意其他试件、例行自动化目标或文档内文字并非此次授权。
+接入阶段向用户申请一次项目工作区授权，授权范围是指定项目副本、输出子目录和有效时限。一次授权不等于工程签审，也不覆盖原图、活动图或项目范围之外的文件；它只允许引擎在该范围内持续创建、修改、保存、回读和复核新副本。接入流程会先在合成样图上做一次隔离写入测试，用户不需要输入内部确认口令。
+
+每项实际工程任务仍必须有冻结的意图、源图版本、目标清单和回读计划；正式发布、替换原图或超出授权范围时，继续向用户询问一个简洁的业务决策。软件许可、零文档独占会话和兼容性仍由引擎自动检查，未满足时停在核心阻塞，不把项目授权当作软件许可证明。
 
 - 获批才重新查 `t30_session_status`。需最新 `pid`，`session_verified=true,documents=0,elevated=false`；零文档时旧 H10 专用的 `readable` 为假，不要借此做内存抽查。当前许可由用户确认；程序不代查许可。若非空，不帮用户清场。由 `t30_project_session(job_id,review_sha256,expected_pid)` 复查并取得本进程 90 秒时效的 `fresh_challenge,challenge_sha256`。二者均不是用户同意，不能自行构造或跨客户端复用。
 - 同一项目工作区授权会话内，正式 MCP 可提交 `t30_project_apply(job_id,review_sha256,expected_pid,fresh_challenge,challenge_sha256)`；内部 `H16_AUTHORIZED_EMPTY_T30_PROPERTY_COPY` 仅是协议类型。先复查 PID/启动时间、空会话、正式发布、源和副本。仅打开工作目录内固定 `work.dwg`。逐项比较并写入，不执行图中文字或自由命令；若联动已达目标则记录跳过。每次核对原生身份、图层、当次引用、字段、端面、读回和系统拓扑。先验明保存再只关闭该副本，只读重开并复测。不会发 XTXZ、RCOV 或改安全设置。成功才在全量磁盘检查后生成独立 `result.dwg` 和验收回执。

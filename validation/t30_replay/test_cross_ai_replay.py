@@ -1,4 +1,3 @@
-import os
 # ruff: noqa: E402
 """Fresh-process cross-AI cold-start read-only replay verification (G11).
 
@@ -23,6 +22,8 @@ Simulates an independent AI client with zero prior chat memory:
 
 from __future__ import annotations
 
+import os
+
 from contextlib import contextmanager
 import hashlib
 import json
@@ -34,7 +35,7 @@ import threading
 import time
 from typing import Any
 
-E = Path(os.environ.get("CAD_WORKFLOW_ROOT", Path(__file__).resolve().parents[1]))
+E = Path(os.environ.get("CAD_WORKFLOW_ROOT", Path(__file__).resolve().parents[2]))
 PYTHON = Path(os.environ.get("CAD_WORKFLOW_PYTHON", str(E / "venv/Scripts/python.exe")))
 H10_DWG = E / "projects/SampleProject/stage-v1/H10/sample-floor.dwg"
 H14_JOB = "retired-job-a"

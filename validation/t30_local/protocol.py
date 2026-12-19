@@ -323,7 +323,6 @@ def test(live=False, demo=False):
                 True,
                 job_id=move_pkg["job_id"],
                 plan_sha256=mp["plan_sha256"],
-                confirmation="CREATE_DEMO_COPY",
             )
             check(
                 call("t30_job_status", job_id=move_pkg["job_id"])["state"] == "preview_only",
@@ -348,7 +347,8 @@ def test(live=False, demo=False):
             call("t30_stage_edit", True, **sample, plan_sha256="0" * 64, request_id=request_id)
             stage = prepare(sample, key, "label")
             check(prepare(sample, key, "label")["reused"] is True, "重复准备未复用")
-            args = dict(job_id=stage["job_id"], plan_sha256=key, confirmation="CREATE_DEMO_COPY")
+            args = dict(job_id=stage["job_id"], plan_sha256=key)
+            call("t30_apply_copy", True, **args, confirmation="CREATE_DEMO_COPY")
             call("t30_apply_copy", True, **args, command="no")
             check(
                 call("t30_job_status", job_id=stage["job_id"])["state"] == "staged", "多余参数触发写入"

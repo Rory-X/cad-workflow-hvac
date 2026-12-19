@@ -33,10 +33,9 @@ def eligible_source(source, key):
     require(
         type(source) is str
         and 0 < len(source) < 228
-        and re.fullmatch(
-            r'[Ee]:[\\/]CAD_Workflow[\\/]inbox[\\/][^\\/:*?"<>|]+[\\/][^\\/:*?"<>|]+\.[Dd][Ww][Gg]',
-            source,
-        ),
+        and Path(source).is_absolute() and '..' not in Path(source).parts
+        and Path(source).suffix.lower() == '.dwg'
+        and all(re.fullmatch(r'[^\\/:*?"<>|]+', part) for part in Path(source).parts[-2:]),
         "执行只接收 inbox 下单独子目录中的新工程副本，不使用别名、旧 runs 或用户图",
     )
     p = Path(source)

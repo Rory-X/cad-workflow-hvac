@@ -1,0 +1,12 @@
+# Core runtime
+mcp>=1.30,<2
+pydantic>=2.0,<3
+numpy>=2.0,<3
+openpyxl>=3.1,<4
+ezdxf>=1.4,<2
+PyMuPDF>=1.24,<3
+psychrolib>=2.5,<3
+python-hvac @ git+https://github.com/TomLXXVI/python-hvac.git@94247560a667905bfbf67e45a58965a58254fce8
+# Windows-only CAD bridge support
+pywin32>=306; platform_system == "Windows"
+psutil>=5.9,<8

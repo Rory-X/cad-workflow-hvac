@@ -14,7 +14,8 @@ from localcad import core
 from .live import execute, pid_ok
 from .model import ALIASES, fingerprint, get, load, valid_hash
 from .plan import delta, preview
-from workspace_auth import require_scope
+import workspace_auth as access
+from .model import resolve
 
 RUNS = BASE / "runs"
 CORE_CONFIRM = "CREATE_DEMO_COPY"
@@ -60,6 +61,7 @@ def read_job(root, name, limit=2 * 1024**2):
 
 def stage(source, expected_sha256, handle, change, plan_sha256, request_id):
     require(source in ALIASES, "仅支持登记别名的隔离副本")
+    grant = access.require_project(source=resolve(source))
     job = job_name(plan_sha256, request_id)
     folder = jobpath(job, False)
     plan = preview(source, expected_sha256, handle, change)
@@ -67,7 +69,9 @@ def stage(source, expected_sha256, handle, change, plan_sha256, request_id):
     m = load(source, expected_sha256)
     p = m["path"]
     require(m["alias"] and source in ALIASES, "当前只对登记案例创建试验工作包")
+    access.require_project(source=p, binding=grant.binding)
     if os.path.lexists(folder):
+        check_job_scope(folder, plan)
         response = status(job)
         require(response.get("plan_sha256") == plan_sha256, "同名任务不完整，禁止重试")
         return dict(response, reused=True)
@@ -81,6 +85,7 @@ def stage(source, expected_sha256, handle, change, plan_sha256, request_id):
     manifest = dict(
         job=job,
         request_id=request_id,
+        grant_binding=grant.binding,
         plan_sha256=plan_sha256,
         files={n: sha(folder / n) for n in ["base.dwg", "plan.json", "projection.json"]},
     )
@@ -369,19 +374,25 @@ def complete(folder, plan, p, details):
     return status(folder.name)
 
 
+def check_job_scope(folder, plan):
+    binding = read_job(folder, 'manifest.json').get('grant_binding')
+    require(isinstance(binding, str), '任务没有项目授权记录，请重新复核。')
+    return access.require_project(source=resolve(plan['source']), binding=binding,
+                                  native=plan['backend'] == 't30_isolated')
+
+
 def apply(job_id, plan_sha256, confirmation=None, expected_pid=None):
+    access.require_project()
     folder, plan = verified(job_id)
+    grant = check_job_scope(folder, plan)
     require(valid_hash(plan_sha256) == plan["plan_sha256"], "必须确认同一个预览")
     require(
         not plan["blocking"] and plan["backend"] in ("core_copy", "t30_isolated"),
         "不可执行的预览；先解决接管或资料缺口",
     )
     native = plan["backend"] == "t30_isolated"
-    # A project-scope grant is requested once by onboarding.  The protocol
-    # literals remain accepted for low-level/backward-compatible callers, but
-    # are no longer required from the user-facing workflow.
+    # Compatibility literals constrain the operation; they never grant it.
     if confirmation is None:
-        require_scope("native_cad" if native else "modify_project_copy", target=folder)
         confirmation = NATIVE_CONFIRM if native else CORE_CONFIRM
     if native:
         require(confirmation == NATIVE_CONFIRM, "原生隔离试验的内部确认类型不匹配")
@@ -390,30 +401,30 @@ def apply(job_id, plan_sha256, confirmation=None, expected_pid=None):
 
         s = call_live()
         require(
-            s.get("session_verified") and s.get("pid") == expected_pid and s.get("documents") == 0,
+            s.get("session_verified") is True and s.get("elevated") is False
+            and s.get("pid") == expected_pid and s.get("documents") == 0,
             "原生写入被阻止：须为同一 PID 的独占空会话，绝不切换或关闭当前图",
         )
     else:
         require(confirmation == CORE_CONFIRM and expected_pid is None, "普通校样只允许明确的副本确认")
     token = uuid.uuid4().hex
+    check_job_scope(folder, plan)
     fresh_attempt(folder, plan, token)
     try:
         if native:
-            return execute(
-                dict(
-                    mode="native", args=dict(job=job_id, key=plan_sha256, pid=expected_pid, token=token)
-                ),
-                540,
-            )
-        p = copy_input(folder, plan)
-        commands = core_commands(plan, folder)
-        notices = core(folder, "save", p, commands)
-        return complete(
-            folder,
-            plan,
-            p,
-            dict(engine="AutoCAD Core Console", desktop_used=False, native_edit=False, notices=notices),
-        )
+            execute(dict(mode='native', args=dict(job=job_id, key=plan_sha256, pid=expected_pid, token=token)), 540)
+        else:
+            p = copy_input(folder, plan)
+            commands = core_commands(plan, folder)
+            check_job_scope(folder, plan)
+            notices = core(folder, "save", p, commands)
+            complete(folder, plan, p, dict(engine="AutoCAD Core Console", desktop_used=False,
+                                          native_edit=False, notices=notices))
+        out = status(job_id)
+        require(out['verified_output'] is True, '独立副本回读未通过')
+        out['project_result'] = access.export_verified(resolve(plan['source']), folder, grant.binding,
+                                                      out['receipt']['result_sha256'], native=native)
+        return out
     except Exception as exc:
         if not (folder / "receipt.json").exists():
             once(

@@ -26,6 +26,7 @@ def prepare_execution(
     plan_payload: dict[str, Any],
     confirmation: str | None = None,
     *,
+    project_binding: str | None = None,
     user_prepare_confirm: bool = False,
     registry_path: Path | None = None,
     batch_key: str | tuple[str, str] | list[str] | None = None,
@@ -39,6 +40,7 @@ def prepare_execution(
         source_path,
         plan_payload,
         confirmation=confirmation,
+        project_binding=project_binding,
         user_prepare_confirm=user_prepare_confirm,
         registry_path=registry_path,
         batch_key=batch_key,
@@ -63,8 +65,6 @@ def authorize_zero_doc_session(
     challenge_ttl_s: float = CHALLENGE_TTL_S,
 ) -> dict[str, Any]:
     """Phase 2a: Bind an existing reviewed staged job_dir + fresh zero-doc host session (requires external license confirmation for live/mock COM)."""
-    if type(user_explicit_confirm) is not bool or user_explicit_confirm is not True:
-        raise PermissionError("拒绝未获用户明确布尔确认 (user_explicit_confirm is True) 的会话授权")
     if type(user_license_confirmed) is not bool:
         raise PermissionError("user_license_confirmed 必须为严格布尔值")
     if user_authorized_pid is None or type(user_authorized_pid) is not int or user_authorized_pid <= 0:
@@ -74,6 +74,8 @@ def authorize_zero_doc_session(
     reject_retired_token(job_dir.name)
 
     if host_obj is not None:
+        if type(user_explicit_confirm) is not bool or user_explicit_confirm is not True:
+            raise PermissionError("模拟宿主会话仍需明确执行批准")
         ch = ExecutionGate.issue_challenge(
             job_dir,
             review_sha256,
@@ -85,6 +87,17 @@ def authorize_zero_doc_session(
             challenge_ttl_s=challenge_ttl_s,
         )
         return {**ch, "execution_mode": "simulated_host"}
+
+    project_grant = None
+    if type(user_explicit_confirm) is not bool or user_explicit_confirm is not True:
+        try:
+            project_grant = ExecutionGate.project_authorization(
+                job_dir, review_sha256, expected_plan_sha256=expected_plan_sha256
+            )
+        except Exception as exc:
+            raise PermissionError("缺少有效项目授权，拒绝原生会话请求") from exc
+        if project_grant is None:
+            raise PermissionError("拒绝未获用户明确项目授权的会话请求")
 
     # Real or Mock AutoCAD 2024 + THvac30V1 COM session check (fail-closed on negative caption & unverified license!)
     app, info = live_bridge.connect_live_t30(
@@ -185,9 +198,18 @@ def execute_authorized(
             sheet_role=sheet_role,
         )
 
-    # Real or Mock AutoCAD 2024 + T30 COM execution path: strictly gated!
+    project_grant = None
     if type(user_explicit_confirm) is not bool or user_explicit_confirm is not True:
-        raise PermissionError("真机/Mock T30 COM 执行必须同时提供严格布尔 user_explicit_confirm=True")
+        try:
+            project_grant = ExecutionGate.project_authorization(
+                job_dir, review_sha256, expected_plan_sha256=expected_plan_sha256
+            )
+        except Exception as exc:
+            raise PermissionError("缺少有效项目授权，拒绝原生执行") from exc
+        if project_grant is None:
+            raise PermissionError("真机/Mock T30 COM 执行必须先获得项目授权或明确执行批准")
+
+    # Real or Mock AutoCAD 2024 + T30 COM execution path: strictly gated!
     if type(user_license_confirmed) is not bool:
         raise PermissionError("user_license_confirmed 必须为严格布尔值")
     return execute_live_t30_transaction(

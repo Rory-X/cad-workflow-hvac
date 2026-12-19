@@ -1727,6 +1727,7 @@ def stage_live_split_sheet(
     discipline: str,
     confirmation: str | None = None,
     user_prepare_confirm: bool = False,
+    project_binding: str | None = None,
     registry_path: Path | None = None,
     batch_key: str | tuple[str, str] | list[str] | None = None,
 ) -> dict[str, Any]:
@@ -1752,6 +1753,7 @@ def stage_live_split_sheet(
         {"op": op_name, "scope": frozen},
         confirmation=confirmation,
         user_prepare_confirm=user_prepare_confirm,
+        project_binding=project_binding,
         registry_path=registry_path,
         batch_key=batch_key or (src_sha, "g08_split_pair"),
         sheet_role=discipline,
@@ -1766,6 +1768,7 @@ def stage_live_split_sheets(
     water_scope: dict[str, Any],
     confirmation: str | None = None,
     user_prepare_confirm: bool = False,
+    project_binding: str | None = None,
     registry_path: Path | None = None,
     batch_key: str | tuple[str, str] | list[str] | None = None,
 ) -> dict[str, Any]:
@@ -1784,6 +1787,7 @@ def stage_live_split_sheets(
         discipline="air",
         confirmation=confirmation,
         user_prepare_confirm=user_prepare_confirm,
+        project_binding=project_binding,
         registry_path=registry_path,
         batch_key=batch_key,
     )
@@ -1794,6 +1798,7 @@ def stage_live_split_sheets(
         discipline="water",
         confirmation=confirmation,
         user_prepare_confirm=user_prepare_confirm,
+        project_binding=project_binding,
         registry_path=registry_path,
         batch_key=batch_key,
     )

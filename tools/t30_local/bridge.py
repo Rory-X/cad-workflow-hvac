@@ -1,6 +1,6 @@
 """MCP and JSON CLI share this public, deliberately narrow contract."""
 
-from typing import Annotated, Literal
+from typing import Annotated
 
 from eng import require
 from hvac_stage.store import sha
@@ -60,7 +60,7 @@ def t30_local_capabilities() -> dict:
             "t30_find_objects → sha256 + handle",
             "t30_read_object → attributes + evidence-based neighbors",
             "t30_preview_edit → changes, review_handles, blocking, plan_sha256",
-            "Optional, user-authorized only: t30_stage_edit → job_id",
+            "Active project scope: t30_stage_edit → job_id",
             "t30_apply_copy on approved isolated trial → t30_job_status → t30_compare_objects",
         ],
         examples=[
@@ -157,18 +157,17 @@ def t30_stage_edit(
     plan_sha256: Digest,
     request_id: Annotated[str, Field(pattern="^[A-Za-z0-9_-]{8,64}$")],
 ) -> dict:
-    """Only if the user asks for a working package/test. 输入同一预览及请求编号，仅对登记别名新建未修改副本和投影清单。同一意图+编号复用，不启动 CAD。"""
+    """仅在已授权的项目范围内。 输入同一预览及请求编号，仅对登记别名新建未修改副本和投影清单。同一意图+编号复用，不启动 CAD。"""
     return jobs.stage(source, expected_sha256, handle, change, plan_sha256, request_id)
 
 
 def t30_apply_copy(
     job_id: Job,
     plan_sha256: Digest,
-    confirmation: Literal["CREATE_DEMO_COPY", "ISOLATED_T30_COPY"] | None = None,
     expected_pid: Pid | None = None,
 ) -> dict:
-    """Apply one staged copy. 完成一次项目工作区授权后可省略 confirmation；内部仍执行计划、源图、隔离副本、CAD 会话和回读门禁。旧确认类型仅保留给底层兼容调用。拒绝活动图、移机重连及不支持的动作。超时查状态，不重发。"""
-    return jobs.apply(job_id, plan_sha256, confirmation, expected_pid)
+    """只在有效项目范围内执行一个已核任务副本。原生另需刚核验的独占空闲会话；失败只查状态。"""
+    return jobs.apply(job_id, plan_sha256, expected_pid=expected_pid)
 
 
 RO_FUNCS = (

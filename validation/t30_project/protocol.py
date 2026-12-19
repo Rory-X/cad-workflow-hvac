@@ -139,7 +139,7 @@ def check(candidate=False):
             and health["stage"]["system_review"]["version"] == "1.4.0"
             and health["stage"]["routing"]["version"] == "1.5.0"
             and health["stage"]["intent"]["version"] == "1.6.0"
-            and health["stage"]["project_copy"]["version"] == "1.7.0"
+            and health["stage"]["project_copy"]["version"] == "1.8.0"
             and not health["stage"]["project_copy"]["live_verified"]
             and not health["stage"]["manifest_or_dependency_errors"]
             and not health["missing"],
@@ -157,14 +157,10 @@ def check(candidate=False):
             and not any(types[k]["annotations"]["readOnlyHint"] for k in b.WRITE),
             "写行为未独立标注",
         )
-        for name, value in [
-            ("t30_project_stage", "H16_PREPARE_TRUSTED_PROJECT_COPY"),
-            ("t30_project_apply", "H16_AUTHORIZED_EMPTY_T30_PROPERTY_COPY"),
-        ]:
+        for name in ("t30_project_stage", "t30_project_apply"):
             schema = types[name]["inputSchema"]
             require(
-                schema["properties"]["confirmation"]["const"] == value
-                and "confirmation" in schema["required"]
+                "confirmation" not in schema["properties"]
                 and not set(schema["properties"])
                 & {"script", "command", "expression", "output", "file", "source", "path"},
                 "执行入口必须封闭",
@@ -177,7 +173,6 @@ def check(candidate=False):
                 "expected_pid",
                 "fresh_challenge",
                 "challenge_sha256",
-                "confirmation",
             },
             "缺少独占门禁",
         )

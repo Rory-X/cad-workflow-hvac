@@ -1,8 +1,9 @@
-import os
 # ruff: noqa: E402
 """Offline-safe read-only CLI & FastMCP stdio protocol tests for t30_native/reader.py (with pin, whitelist & zero-__pycache__ checks)."""
 
 from __future__ import annotations
+
+import os
 
 import json
 from pathlib import Path
@@ -12,7 +13,7 @@ import sys
 import tempfile
 import threading
 
-BASE = Path(os.environ.get("CAD_WORKFLOW_ROOT", Path(__file__).resolve().parents[1]))
+BASE = Path(os.environ.get("CAD_WORKFLOW_ROOT", Path(__file__).resolve().parents[2]))
 PYTHON = Path(os.environ.get("CAD_WORKFLOW_PYTHON", str(BASE / "venv/Scripts/python.exe")))
 READER = BASE / "tools/t30_native/reader.py"
 EVIDENCE_SHEETS = BASE / "deliverables/AG-HVAC-progress/evidence/native-engine/g08_split_sheets"

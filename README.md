@@ -61,6 +61,17 @@ $py = '.venv\Scripts\python.exe'
 
 The result is classified as `ready`, `partial`, `blocked`, or `unknown`. A healthy software environment does not prove a drawing is correct.
 
+## One-time authorization handshake
+
+The onboarding flow separates a user decision from the internal CAD execution protocol:
+
+1. `authorize_project.py` discovers the local CAD console and creates a short-lived **pending** request. It does not start CAD, open a drawing, or grant write access.
+2. The local Agent asks one plain-language question: allow an isolated synthetic drawing test only, or allow a time-limited project work-copy session as well. The user does not enter a PID, hash, token, or protocol string.
+3. Only after the user says yes does the Agent run `final_write_test.py --request-id <id> --decision approve`. The script creates a new synthetic DWG, performs one write, saves, reopens read-only, and verifies the result.
+4. `--decision decline` records a refusal. A timeout, error, or uncertain save is preserved as a stopped/unknown run; the Agent checks status and never blindly retries.
+
+A test-only approval is never promoted to a project grant. A project grant is limited to the selected work copy and output subtree, can be revoked or expire, and never authorizes the active drawing or the original source file.
+
 ## Local agent integration prompt
 
 Paste the following prompt into the local coding agent. It is an **operational onboarding prompt**, not a reporting-only health check: the intended result is a continuously usable local CAD/HVAC engineering workbench. The prompt asks for the repository location, automatically prepares Python dependencies, connects MCP and its desktop companion channel, discovers CAD/HVAC capabilities, validates an isolated write path, and then hands the agent into project analysis and drawing production.
@@ -120,8 +131,8 @@ https://github.com/Rory-X/cad-workflow-hvac.git
 4. 至少完成一次 HVAC 基础计算或一次授权图纸读取测试。
 5. 让用户指定项目工作副本或隔离测试目录，然后只申请一次项目工作区授权：允许在该范围内持续创建、修改、保存和回读新副本，并完成一次最终写入—保存—回读测试；默认不覆盖原图或操作活动图。
 6. 用户同意后，使用仓库脚本建立本地授权会话，不要求用户输入内部确认口令：
-   `skills/cad-workflow-windows-integration/scripts/authorize_project.py --project-root <项目工作副本> --output-root <项目工作副本>/agent-output --allow-native-cad --json`
-7. 授权会话建立后，运行 `skills/cad-workflow-windows-integration/scripts/final_write_test.py --auth-file <同一授权文件> --json`，自动创建隔离测试副本并完成一次写入、保存和回读验证；若本机原生 CAD 适配器可用，再追加原生回读；否则明确标记原生能力尚未验证。后续项目写入沿用这一次授权，不重复询问。
+   `skills/cad-workflow-windows-integration/scripts/authorize_project.py --project-root <项目工作副本> --output-root <项目工作副本>/agent-output --project-session --allow-native-cad --json`，这一步只准备一条待用户确认的申请，不创建授权，也不启动 CAD。
+7. 将脚本返回的申请交给用户，用自然语言询问是否允许这一次项目范围授权。用户明确同意后，才运行 `skills/cad-workflow-windows-integration/scripts/final_write_test.py --request-id <申请编号> --decision approve --json`；拒绝则传 `--decision decline`。脚本自动创建隔离合成样图，完成一次写入、保存、只读重开和回读核对；后续同一项目授权会话沿用这次决定，不再要求技术口令。
 8. 只有 CAD 读取、隔离写入回读和 HVAC 基础测试都通过后，才把本机环境标记为可进入工程作业。
 9. 如果本机没有发现 CAD/HVAC 软件环境、许可证或必要的系统级配置，直接阻塞并告诉用户先安装、连接或授权软件，不要自动安装专有软件。
 

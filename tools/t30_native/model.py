@@ -13,7 +13,7 @@ import re
 from typing import Any
 
 VERSION = "1.0.0"
-BASE = Path(os.environ.get("CAD_WORKFLOW_ROOT", Path(__file__).resolve().parents[1]))
+BASE = Path(os.environ.get("CAD_WORKFLOW_ROOT", Path(__file__).resolve().parents[2]))
 PYTHON_EXE = Path(os.environ.get("CAD_WORKFLOW_PYTHON", str(BASE / "venv/Scripts/python.exe")))
 ACAD_IMAGE = Path(os.environ.get("AUTOCAD_EXE", str(Path(os.environ.get("AUTOCAD_INSTALL_ROOT", "")) / "acad.exe")))
 THVAC_PROFILE = "THvac30V1"

@@ -86,9 +86,9 @@ description: 将 CAD Workflow HVAC 接入 Windows 本机并配置为可持续运
 1. 先确认 MCP/Agent 接通；
 2. 再确认 CAD 读取；
 3. 确认 HVAC 基础计算或图纸读取；
-4. 让用户指定项目工作副本，并只申请一次持续项目授权；
-5. 调用 `scripts/authorize_project.py` 建立本地授权会话；
-6. 调用 `scripts/final_write_test.py --auth-file <同一授权文件> --json`，自动完成隔离写入—保存—回读测试；原生适配器可用时再追加原生回读，否则保留“原生未验证”状态；
+4. 让用户指定项目工作副本，准备一次持续项目授权；
+5. 调用 `scripts/authorize_project.py` 只生成待用户确认的申请；不要在用户答复前启动 CAD 或写入文件；
+6. 用户明确同意后才调用 `scripts/final_write_test.py --request-id <申请编号> --decision approve --json`；拒绝则传 `--decision decline`。脚本完成隔离写入—保存—只读重开—回读测试；原生适配器可用时再追加原生回读，否则保留“原生未验证”状态；
 7. 最后进入工程项目接管。
 
 如果 CAD/HVAC 软件本体、许可证或系统级配置缺失，直接阻塞并向用户说明，不自动安装专有软件或修改系统级配置。

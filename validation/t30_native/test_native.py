@@ -1,8 +1,9 @@
-import os
 # ruff: noqa: E402
 """Comprehensive offline, simulated-host, read-only live-probe & adversarial regression tests for G04, G05, G06, and G08."""
 
 from __future__ import annotations
+
+import os
 
 from copy import deepcopy
 import math
@@ -11,7 +12,7 @@ import sys
 import tempfile
 import unittest
 
-BASE = Path(os.environ.get("CAD_WORKFLOW_ROOT", Path(__file__).resolve().parents[1]))
+BASE = Path(os.environ.get("CAD_WORKFLOW_ROOT", Path(__file__).resolve().parents[2]))
 if str(BASE / "tools") not in sys.path:
     sys.path.insert(0, str(BASE / "tools"))
 
@@ -176,6 +177,8 @@ class TestG04Generator(unittest.TestCase):
 
 class TestG05ModifierAndH13Audit(unittest.TestCase):
     def test_h13_reaudit_and_negative_classifications(self) -> None:
+        if not (modifier.H13_ROOT / "SHA256.txt").is_file():
+            self.skipTest("公开仓库不包含 H13 归档成果")
         rep = modifier.reaudit_h13()
         self.assertTrue(rep["verified"])
         self.assertEqual(rep["auto_count"], 3)
@@ -418,6 +421,8 @@ class TestG06ReconnectionAndRepair(unittest.TestCase):
 
 class TestG08SplitSheets(unittest.TestCase):
     def test_split_sheets_full_h10_connectivity_cjk_pdfs_and_stale_detection(self) -> None:
+        if not split_sheets.H10_MASTER.is_file():
+            self.skipTest("公开仓库不包含 SampleProject 工程样例")
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             out = split_sheets.generate_split_sheets(root, revision="R02")

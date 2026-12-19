@@ -1,4 +1,4 @@
-from typing import Literal, Annotated
+from typing import Annotated
 from pydantic import StrictStr, Field
 from . import intake, jobs, records
 from t30_local.bridge import Digest, Pid
@@ -28,7 +28,7 @@ def t30_project_status(job_id: Job) -> dict:
 
 
 def t30_project_session(job_id: Job, review_sha256: Digest, expected_pid: Pid) -> dict:
-    """仅在明确同意本次新工程副本独占试验后，传刚核实的零文档天正 PID；只读复查并生成 90 秒任务确认，不是许可。"""
+    """仅在当前项目已授权原生副本写入后，传刚核实的零文档天正 PID；只读复查并生成 90 秒任务确认，不是许可。"""
     return jobs.permit(job_id, review_sha256, expected_pid)
 
 
@@ -45,12 +45,11 @@ def install(app, ro, new, exclusive):
         ticket: dict,
         plan_sha256: Digest,
         review_sha256: Digest,
-        confirmation: Literal["H16_PREPARE_TRUSTED_PROJECT_COPY"] | None = None,
         master: dict | None = None,
     ) -> dict:
-        """准备可信新工程工作包。项目工作区完成一次授权后可省略内部 confirmation；不接管 CAD。同源同改动复用，不能另开重试。"""
+        """准备可信新工程工作包。校验当前项目授权；不接管 CAD。同源同改动复用，不能另开重试。"""
         with exclusive():
-            return jobs.stage(ticket, plan_sha256, review_sha256, confirmation, master)
+            return jobs.stage(ticket, plan_sha256, review_sha256, master=master)
 
     @app.tool(annotations=new)
     def t30_project_apply(
@@ -59,12 +58,11 @@ def install(app, ro, new, exclusive):
         expected_pid: Pid,
         fresh_challenge: dict,
         challenge_sha256: Digest,
-        confirmation: Literal["H16_AUTHORIZED_EMPTY_T30_PROPERTY_COPY"] | None = None,
     ) -> dict:
-        """新工程原生写入入口。项目工作区完成一次授权后可省略内部 confirmation；仍要求合法软件、可信副本、独占空闲零文档、保存关闭及只读重开。不得用于旧试件。错误或超时只查状态严禁重发。"""
+        """新工程原生写入入口。校验当前项目授权；仍要求合法软件、可信副本、独占空闲零文档、保存关闭及只读重开。不得用于旧试件。错误或超时只查状态严禁重发。"""
         with exclusive():
             return jobs.dispatch(
-                job_id, review_sha256, expected_pid, fresh_challenge, challenge_sha256, confirmation
+                job_id, review_sha256, expected_pid, fresh_challenge, challenge_sha256
             )
 
     for name in [f.__name__ for f in READ] + list(WRITE):

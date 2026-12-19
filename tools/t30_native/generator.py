@@ -1998,6 +1998,7 @@ def stage_live_generation(
     live_config: dict[str, Any] | None = None,
     confirmation: str | None = None,
     user_prepare_confirm: bool = False,
+    project_binding: str | None = None,
 ) -> dict[str, Any]:
     """Phase 1 ONLY: Freeze complete compiled steps, seed handles, SBLG triples & expected_selection into job_dir/plan.json (zero COM)."""
     from . import executor
@@ -2042,6 +2043,7 @@ def stage_live_generation(
         payload,
         confirmation=confirmation,
         user_prepare_confirm=user_prepare_confirm,
+        project_binding=project_binding,
     )
 
 

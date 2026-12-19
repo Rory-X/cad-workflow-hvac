@@ -1,8 +1,9 @@
-import os
 # ruff: noqa: E402
 """G03 Controlled execution, 2-phase separation, license negative-signal gate, Mock-COM 3-mode separation, and 6-fault tests."""
 
 from __future__ import annotations
+
+import os
 
 from pathlib import Path
 import re
@@ -12,7 +13,7 @@ import time
 import unittest
 from unittest.mock import patch
 
-BASE = Path(os.environ.get("CAD_WORKFLOW_ROOT", Path(__file__).resolve().parents[1]))
+BASE = Path(os.environ.get("CAD_WORKFLOW_ROOT", Path(__file__).resolve().parents[2]))
 if str(BASE / "tools") not in sys.path:
     sys.path.insert(0, str(BASE / "tools"))
 
@@ -1218,7 +1219,8 @@ class TestG03GuardAndFaults(unittest.TestCase):
                 {"handle": "1D7", "field": "fields.R8", "before": 200.0, "after": 250.0},
                 {"handle": "1D5", "field": "fields.R10", "before": 200.0, "after": 250.0},
             ]
-            mock_pid = _MockComApp(pid=LOCKED_LIVE_PID, objects=mock_objs)
+            mock_pid_value = 99001
+            mock_pid = _MockComApp(pid=mock_pid_value, objects=mock_objs)
             jdir = root / "job-cleared--1"
             st = modifier.stage_live_modification(
                 src, jdir, edits, before_objs,
@@ -1227,14 +1229,14 @@ class TestG03GuardAndFaults(unittest.TestCase):
                 confirmation=guard.CONFIRM_PREPARE, user_prepare_confirm=True,
             )
             ch = executor.authorize_zero_doc_session(
-                jdir, st["review_sha256"], LOCKED_LIVE_PID, expected_plan_sha256=st["plan_sha256"],
+                jdir, st["review_sha256"], mock_pid_value, expected_plan_sha256=st["plan_sha256"],
                 live_app=mock_pid, provider=mock_pid.snapshot_provider(),
                 user_explicit_confirm=True, user_license_confirmed=True, license_basis=MOCK_LICENSE_BASIS,
                 allow_cleared_pid=True,
             )
             res = modifier.execute_staged_modification(
                 jdir, request_id="mock--1-ok", review_sha256=st["review_sha256"], plan_sha256=st["plan_sha256"],
-                user_authorized_pid=LOCKED_LIVE_PID, fresh_challenge=ch["fresh_challenge"], challenge_sha256=ch["challenge_sha256"],
+                user_authorized_pid=mock_pid_value, fresh_challenge=ch["fresh_challenge"], challenge_sha256=ch["challenge_sha256"],
                 confirmation=guard.CONFIRM_EXECUTE, user_explicit_confirm=True,
                 user_license_confirmed=True, license_basis=MOCK_LICENSE_BASIS,
                 select_fn=lambda a, ro_doc, wp, st_cb: live_bridge.run_xtxz_air(a, ro_doc, wp, [2500.0, 7000.0, 3000.0], "FF0", read_only=True, stable=st_cb),

@@ -673,6 +673,7 @@ def stage_live_modification(
     parametric_geometry_handles: list[str] | set[str] | tuple[str, ...] | None = None,
     confirmation: str | None = None,
     user_prepare_confirm: bool = False,
+    project_binding: str | None = None,
 ) -> dict[str, Any]:
     """Phase 1 ONLY: Validate scope mutual exclusion & freeze complete modification plan into job_dir/plan.json (zero COM, zero writes)."""
     from . import executor
@@ -711,6 +712,7 @@ def stage_live_modification(
         plan_payload,
         confirmation=confirmation,
         user_prepare_confirm=user_prepare_confirm,
+        project_binding=project_binding,
     )
 
 
@@ -826,6 +828,7 @@ def execute_modification_for_project(
     host: SimHost | None = None,
     *,
     authorized_scopes: list[str] | tuple[str, ...] | set[str] | None = None,
+    project_binding: str | None = None,
     authorization_file: Path | None = None,
 ) -> dict[str, Any]:
     """Run the simulated final write/readback test under one project authorization.
@@ -833,10 +836,11 @@ def execute_modification_for_project(
     The onboarding layer grants the project once.  This wrapper keeps the
     internal execution guards while removing per-operation protocol prompts.
     """
-    from workspace_auth import require_scope
+    from workspace_auth import require_project
 
-    require_scope("native_cad", target=source_dwg, auth_file=authorization_file)
-    require_scope("native_cad", target=job_dir, auth_file=authorization_file)
+    if authorization_file is not None:
+        raise PermissionError("旧的授权文件参数已停用；请使用当前本地一次性项目授权。")
+    grant = require_project(source=source_dwg, binding=project_binding, native=True)
     return execute_modification(
         source_dwg,
         job_dir,
@@ -844,6 +848,7 @@ def execute_modification_for_project(
         request_id=request_id,
         host=host,
         authorized_scopes=authorized_scopes,
+        project_binding=grant.binding,
     )
 
 
@@ -855,6 +860,7 @@ def execute_modification(
     host: SimHost | None = None,
     *,
     authorized_scopes: list[str] | tuple[str, ...] | set[str] | None = None,
+    project_binding: str | None = None,
 ) -> dict[str, Any]:
     """Execute a SimHost G05 offline test modification (test-only: deliverable_eligible=False)."""
     h_obj = host if host is not None else SimHost(pid=99300)
@@ -863,6 +869,7 @@ def execute_modification(
         source_dwg,
         {"request": request, "authorized_scopes": sorted(authorized_scopes) if authorized_scopes is not None else None},
         confirmation=CONFIRM_PREPARE,
+        project_binding=project_binding,
         user_prepare_confirm=True,
     )
     ch = ExecutionGate.issue_challenge(

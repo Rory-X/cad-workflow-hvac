@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1
+
+- Reworked Windows onboarding into a pending-request → one-time user decision → isolated write/save/readback flow.
+- Separated test-only approval from a time-limited project work-copy grant; added DPAPI-backed local state, path-bound output, revocation, expiry, and no-blind-retry behavior.
+- Bound native staged plans to the active project grant and export verified results only into the authorized output subtree.
+- Added generic AutoCAD Core Console discovery and clarified that plain CAD discovery, HVAC compatibility, license state, and native write verification are separate evidence.
+- Refreshed the public release manifest and native component pins; private project fixtures remain excluded.
+
 ## 0.2.0
 
 - Added one-time project work-area authorization for continuous CAD/HVAC work.

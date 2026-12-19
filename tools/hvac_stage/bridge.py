@@ -78,7 +78,7 @@ def health():
         placements=dict(version="1.9.0", first="t30_block_scope", read_only=7, live_verified=False),
         label_review=dict(version="1.8.0", first="t30_label_links", read_only=7, live_verified=False),
         project_copy=dict(
-            version="1.7.0",
+            version="1.8.0",
             first="t30_project_review",
             read_only=4,
             isolated_actions=2,

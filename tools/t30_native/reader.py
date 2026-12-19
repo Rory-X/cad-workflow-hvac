@@ -12,26 +12,26 @@ import sys
 from typing import Any
 
 HERE = Path(__file__).resolve()
-BASE = Path(os.environ.get("CAD_WORKFLOW_ROOT", Path(__file__).resolve().parents[1]))
+BASE = Path(os.environ.get("CAD_WORKFLOW_ROOT", Path(__file__).resolve().parents[2]))
 PYTHON = Path(os.environ.get("CAD_WORKFLOW_PYTHON", str(BASE / "venv/Scripts/python.exe")))
 RELEASE = BASE / "validation/releases/flow-1_18-20261214/installed.json"
-RELEASE_PIN = "933177d1a4628c241fdecb88c168ed0034f1b1b065e4621debd1312eb3ffd46e"
+RELEASE_PIN = "04f2d12ca5f345b5aad041973bbeef8b73091e72b49e5bd678f247eddb9c9e4e"
 
 PINS: dict[str, str] = {
-    "__init__.py": "d463191760283fb2f75fd22351ee56bd43d3c2e5cac54f53b22c3396c2fd42c8",
-    "cua_guard.py": "31502af6e925b717234ab5263251da0b985b67888da44275cd932fa674d2e165",
-    "executor.py": "0da735a7d55f97865186a72a7974d70259cbc93862ba8b8ca58958335de59c75",
-    "generator.py": "b8a055eb22a3214aac83d7b125ae3ffa2017e06bd8fa68d6f838abd811dcac25",
-    "guard.py": "7072695a6c61ee0716947c66b530f5ee6f13600a270d79985768daa8273f7138",
-    "intent_registry.py": "b7ca1b60270b6faa807c8b0cd15509d69c996a76b7ff57d142787e2350de7871",
-    "ledger.py": "9a012b83c54dc98a629bb32603a92071feb5eefbb70ee3d238b4b76ee1567044",
-    "live_bridge.py": "2ce1e1e9b23cea96a170a6045353cb4eed9b05dfe393d15ce98ed67725bcb0c8",
-    "live_reader.py": "07a9050ed7b6bc34b0fe2a1a8cf18c6a492a00029f88b99071d79fd44f3ca2e0",
-    "log_replay.py": "ef222a3bca8f07fc5b243724ac9dcc1580540f7f3b2616d90a977cff0ad7ef69",
-    "model.py": "33d09adf95b9abed70fb77eb484b08140f552c6fa51c78f154fc8461c4408305",
-    "modifier.py": "ec54722fb609900cf80f2e3b016e1c0027e0c4fedd129e91cb922caf85fed2d2",
-    "reconnect.py": "fec471fe44a1951b3e6ec83f14b9d3e7b141126586373bb869981ac3e5d56cab",
-    "split_sheets.py": "6f6f3869dd4fd48687225f0262787f1400adbafa487aa20d5853c57381d65ae5",
+    "__init__.py": "65975c3997640ee7869e06a4b19a2200519ef727d80e3a6409a7ecf77572d764",
+    "cua_guard.py": "71219070354342e83c440584c73dc24b4c5af395910aeae429bac0a142aa46c6",
+    "executor.py": "94f5a67b6b50b7cbcbf31565554912b95cf134db3c9cca610f36330bb43dd5af",
+    "generator.py": "b0896ce35d8887c0bba63a06bd133663e6dc16499f5e1bd040a58a36ce1fd115",
+    "guard.py": "c12b7492a2f99a3d3a3c98f199d2e14bad09d3997ee14417e8e8a022167881c5",
+    "intent_registry.py": "cbc09751fbe9c5e60ea14f6acd4a2fafa1199b795cd1a5a6a8a3795b45c620a3",
+    "ledger.py": "bb1847f2494839d28bc5b226766cbdd40284fecb7e9b98d0856a89ea03f747f4",
+    "live_bridge.py": "e5949e5aae784511500303bcd41c30514b94f598c633ff2f3e75bf3a5e599e11",
+    "live_reader.py": "c81f361c5670ddacc8434b0e396c0dcfebd8f17785022b4af78d520c3bc5d609",
+    "log_replay.py": "059b2d2765688dc9cbefd0bc0e3241a427521d2a2e10fbe9f258dd928292166f",
+    "model.py": "cbd94ebe8ca878e4fd2c75d88eceba2a6b570677b9561a714b29ae397cb4da5d",
+    "modifier.py": "6220f7c2b86295d28c3578b4dbd2e59c932db2e857ae7e1f43e13fe71bf0aed5",
+    "reconnect.py": "5469f76077428278aa78315be03dca5d49671c9ddcb504e20fad50eb97164ef7",
+    "split_sheets.py": "7fd1600b660275e3a5e384d8abe1f7a693729b157d3de4c505295d32715f8e8a",
 }
 
 

@@ -49,9 +49,14 @@ def win_flags() -> int:
 
 def run_hidden(args: list[str], cwd: Path, timeout: int = 45) -> dict[str, Any]:
     try:
+        env = os.environ.copy()
+        env.setdefault("CAD_WORKFLOW_ROOT", str(cwd))
+        if args and Path(args[0]).name.lower() in {"python.exe", "python"}:
+            env["CAD_WORKFLOW_PYTHON"] = str(Path(args[0]).resolve())
         p = subprocess.run(
             args,
             cwd=str(cwd),
+            env=env,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -85,7 +90,7 @@ def resolve_root(raw: str | None) -> Path:
     env = os.environ.get("CAD_WORKFLOW_ROOT")
     if env:
         return Path(env).expanduser().resolve()
-    return Path(os.environ.get("CAD_WORKFLOW_ROOT", Path(__file__).resolve().parents[1]))
+    return Path(os.environ.get("CAD_WORKFLOW_ROOT", Path(__file__).resolve().parents[3]))
 
 
 def source_revision(root: Path) -> dict[str, Any]:
@@ -191,12 +196,19 @@ def check_agent(root: Path, py: Path) -> dict[str, Any]:
         "from localcad import doctor; print(json.dumps(doctor(), ensure_ascii=False, default=str))"
     )
     doctor = json_command(py, doctor_code, root, 90)
+    cad_probe_code = (
+        "import sys, json; sys.path.insert(0, r'" + str(root / "tools") + "'); "
+        "from cad_probe import find_core; "
+        "print(json.dumps({'autocad_core_console': str(find_core()), 'discovered': True}, ensure_ascii=False))"
+    )
+    cad_probe = json_command(py, cad_probe_code, root, 90)
     return {
         "agent_identity": identity or {"status": "not_exposed_by_host"},
         "skill_present": skill.is_file(),
         "server_import": server.get("json") or {"ok": server["returncode"] == 0, "stderr": server["stderr"][-500:]},
         "native_reader": reader_json,
         "cad_doctor": doctor.get("json") or {"ok": doctor["returncode"] == 0, "stderr": doctor["stderr"][-500:]},
+        "cad_probe": cad_probe.get("json") or {"ok": cad_probe["returncode"] == 0, "stderr": cad_probe["stderr"][-500:]},
     }
 
 
@@ -246,7 +258,8 @@ def main() -> int:
     ap.add_argument("--json", action="store_true")
     ns = ap.parse_args()
     root = resolve_root(ns.root)
-    py = root / "venv/Scripts/python.exe"
+    configured_python = os.environ.get("CAD_WORKFLOW_PYTHON")
+    py = Path(configured_python).expanduser().resolve() if configured_python else root / "venv/Scripts/python.exe"
     if not py.is_file():
         py = Path(sys.executable).resolve()
     env = check_environment(root, py)
