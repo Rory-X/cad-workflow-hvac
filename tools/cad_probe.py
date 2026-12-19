@@ -107,7 +107,8 @@ def _probe(g):
     before = auth.digest(seed)
     auth.check(set(folder.iterdir()) == {seed})
     # Only fixed strings and an integer generated internally are embedded in the script.
-    radius = 10 + int(g.request_id[:5], 16)
+    # Keep the synthetic geometry physically reasonable while remaining deterministic.
+    radius = 10 + (int(g.request_id[:8], 16) % 990)
     write = (f'''(entmake '((0 . "CIRCLE") (8 . "0") (10 50.0 25.0 0.0) (40 . {radius}.0)))\n'''
              '''(command "_.SAVEAS" "_2018" (strcat (getvar "DWGPREFIX") "probe.dwg"))''')
     _console(g, 'seed.dxf', write, readonly=False)
@@ -125,7 +126,12 @@ def _probe(g):
         f'''(if (and ok (equal (cdr (assoc 10 y)) '(50.0 25.0 0.0) 1e-6) (= (cdr (assoc 40 y)) {radius}.0)) (princ (strcat "WF_VERIFIED_" "{g.request_id}")))''',
     ])
     msg = _console(g, 'probe.dwg', check, readonly=True)
-    auth.check(msg.count('WF_VERIFIED_'+g.request_id) == 1 and auth.digest(result) == written
+    marker = 'WF_VERIFIED_' + g.request_id
+    # Core Console echoes the evaluated princ result twice on some localized builds;
+    # the exact marker cannot be produced by the echoed source expression because
+    # the prefix and request id are separate AutoLISP strings. One or more markers
+    # therefore proves the branch ran without depending on console echo count.
+    auth.check(marker in msg and auth.digest(result) == written
                and auth.digest(seed) == before, '重新打开后图元不匹配。')
     return written
 
