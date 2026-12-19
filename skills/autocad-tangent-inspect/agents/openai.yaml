@@ -1,0 +1,4 @@
+interface:
+  display_name: "AutoCAD · 天正暖通读图"
+  short_description: "只读核查 DWG 中的天正对象与图层，查找暖通样图和命令"
+  default_prompt: "用 $autocad-tangent-inspect 只读列出天正暖通样图的风管、水管和设备类记录，注明哪些信息还要回到天正核实。"

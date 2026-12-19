@@ -1,0 +1,42 @@
+{
+  "rooms": [
+    {
+      "name": "Room-01",
+      "flow_m3h": 600,
+      "path_pa": null,
+      "fresh_m3h": null,
+      "exhaust_m3h": null
+    },
+    {
+      "name": "Room-02",
+      "flow_m3h": 700,
+      "path_pa": null,
+      "fresh_m3h": null,
+      "exhaust_m3h": null
+    },
+    {
+      "name": "Room-03",
+      "flow_m3h": 500,
+      "path_pa": null,
+      "fresh_m3h": null,
+      "exhaust_m3h": null
+    }
+  ],
+  "main_ms": 5,
+  "branch_ms": 3,
+  "height_mm": 200,
+  "widths_mm": [
+    1250,
+    1000,
+    800,
+    630,
+    500,
+    400,
+    320,
+    250,
+    200,
+    160
+  ],
+  "available_pa": null,
+  "case": "示例项目办公楼 V3 试算示例"
+}

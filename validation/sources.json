@@ -1,0 +1,27 @@
+{
+  "cad-skills": {
+    "url": "https://github.com/delancy827/cad-skills",
+    "license": "MIT",
+    "use": "Adapted CAD workflow guidance; local destructive commands are not included."
+  },
+  "cad_skill": {
+    "url": "https://github.com/chzhou007/cad_skill",
+    "license": "See upstream repository",
+    "use": "Referenced for topology guidance; vendor copy is not bundled."
+  },
+  "python-hvac": {
+    "url": "https://github.com/TomLXXVI/python-hvac",
+    "license": "See upstream repository",
+    "use": "Optional duct and fluid-flow calculations."
+  },
+  "ACadSharp": {
+    "url": "https://github.com/DomCR/ACadSharp",
+    "license": "MIT",
+    "use": "Optional external read-only DWG inspection on Windows."
+  },
+  "AutoCAD_Tianzheng_plugin": {
+    "url": "https://github.com/summer521521/AutoCAD_Tianzheng_plugin",
+    "license": "See upstream repository",
+    "use": "Reference only; not installed or bundled."
+  }
+}

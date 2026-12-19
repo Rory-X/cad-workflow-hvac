@@ -1,0 +1,4 @@
+interface:
+  display_name: "暖通模型与交付审查"
+  short_description: "核对风水连接、设备端口、图纸与计算资料，区分连通和设计合格"
+  default_prompt: "用 $hvac-design-review 核验指定交付版的风水连接、文件摘要和未解决的设计问题。"

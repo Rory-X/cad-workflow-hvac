@@ -1,0 +1,4 @@
+interface:
+  display_name: "暖通设计与工程试算"
+  short_description: "根据建筑条件梳理冷热源、空气处理、设备选型与风水计算依据"
+  default_prompt: "用 $hvac-engineering-design 审查多室共用盘管的送风、回风和静压条件，列出缺项。"

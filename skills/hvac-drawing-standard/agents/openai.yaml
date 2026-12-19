@@ -1,0 +1,4 @@
+interface:
+  display_name: "暖通套图与图面表达"
+  short_description: "在完整建筑副本中组织暖通图层、坐标、分图、标注及打印复核"
+  default_prompt: "用 $hvac-drawing-standard 检查原图套绘、分图图层状态及图框比例，不改原图。"

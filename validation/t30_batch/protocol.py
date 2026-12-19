@@ -1,0 +1,178 @@
+import os
+# ruff: noqa: E402
+"""Fresh subprocess JSON-RPC/stdio protocol verification for G10 (t30_batch)."""
+
+import json
+import queue
+import subprocess
+import sys
+import threading
+from pathlib import Path
+
+E = Path(os.environ.get("CAD_WORKFLOW_ROOT", Path(__file__).resolve().parents[1]))
+READER = E / "tools/t30_batch/reader.py"
+sys.path.insert(0, str(E / "tools"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from t30_batch import bridge
+from test_batch import _valid_building_payload
+
+
+def require(cond: bool, msg: str) -> None:
+    if not cond:
+        raise AssertionError(msg)
+
+
+def run_protocol() -> dict:
+    cmd = [str(E / "venv/Scripts/python.exe"), "-I", "-B", "-X", "utf8", str(READER), "--stdio"]
+    proc = subprocess.Popen(
+        cmd,
+        cwd=E,
+        creationflags=subprocess.CREATE_NO_WINDOW,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    q: queue.Queue = queue.Queue()
+    errors: list[str] = []
+    seq = 0
+    calls: list[dict] = []
+
+    def receive():
+        for line in proc.stdout:
+            q.put(line)
+        q.put(None)
+
+    def drain():
+        for line in proc.stderr:
+            if len(errors) < 8:
+                errors.append(line.decode("utf8", "replace")[:160])
+
+    threads = [threading.Thread(target=fn, daemon=True) for fn in (receive, drain)]
+    for th in threads:
+        th.start()
+
+    def rpc(method: str, params: dict, notice: bool = False):
+        nonlocal seq
+        seq += 1
+        msg = {"jsonrpc": "2.0", "method": method, "params": params}
+        if not notice:
+            msg["id"] = seq
+        proc.stdin.write((json.dumps(msg, allow_nan=False) + "\n").encode())
+        proc.stdin.flush()
+        if notice:
+            return None
+        while True:
+            line = q.get(timeout=120)
+            require(line is not None, f"server exited unexpectedly: {errors}")
+            resp = json.loads(line)
+            if "id" not in resp:
+                continue
+            require(resp["id"] == seq and "result" in resp, f"invalid RPC reply: {resp}")
+            return resp["result"]
+
+    def call(name: str, arguments: dict, reject: bool = False):
+        res = rpc("tools/call", {"name": name, "arguments": arguments})
+        failed = bool(res.get("isError"))
+        require(failed == reject, f"{name} reject={reject} mismatch: {str(res.get('content'))[:200]}")
+        calls.append({"tool": name, "rejected": reject})
+        if reject:
+            return None
+        data = res.get("structuredContent") or json.loads(res["content"][0]["text"])
+        require(data.get("can_write") is False, f"{name} can_write must be False")
+        return data
+
+    try:
+        init = rpc(
+            "initialize",
+            {
+                "protocolVersion": "2025-03-26",
+                "capabilities": {},
+                "clientInfo": {"name": "g10-protocol-check", "version": "1"},
+            },
+        )
+        rpc("notifications/initialized", {}, notice=True)
+        require(init["serverInfo"]["name"] == "t30_batch_readonly", "unexpected server name")
+
+        tools = rpc("tools/list", {})["tools"]
+        spec = {t["name"]: t for t in tools}
+        expected = {fn.__name__ for fn in bridge.READ}
+        require(set(spec) == expected, f"tool set mismatch: {set(spec) ^ expected}")
+        for name, tool in spec.items():
+            ann = tool["annotations"]
+            require(
+                ann["readOnlyHint"] is True
+                and ann["destructiveHint"] is False
+                and ann["openWorldHint"] is False
+                and tool["inputSchema"]["additionalProperties"] is False,
+                f"unsafe tool annotations or schema for {name}",
+            )
+
+        caps = call("t30_batch_capabilities", {})
+        require(len(caps["supported_floor_kinds"]) == 5, "expected 5 heterogeneous floor kinds")
+
+        batch_ok = call("t30_batch_run", {"payload": _valid_building_payload()})
+        require(
+            batch_ok["separation_report"]["software_batch_regression"]["status"] == "PASS"
+            and batch_ok["separation_report"]["SampleProject_real_design_completeness"]["construction_ready"] is False,
+            "batch positive MCP check failed",
+        )
+
+        # Rejection: extra unexpected arg, and strict_all_floors with broken smoke control
+        call("t30_batch_capabilities", {"unexpected": 1}, reject=True)
+        bad_payload = _valid_building_payload()
+        bad_payload["strict_all_floors"] = True
+        bad_payload["floors"][1]["inferred_from_fire_alarm_schematic"] = True
+        call("t30_batch_run", {"payload": bad_payload}, reject=True)
+    finally:
+        proc.stdin.close()
+        try:
+            proc.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=10)
+            raise
+        for th in threads:
+            th.join(timeout=3)
+        proc.stdout.close()
+        proc.stderr.close()
+
+    require(not errors and proc.returncode == 0, f"server stderr or nonzero exit: {errors}")
+
+    # Verify sibling SHA-256 self-pins accept intact tree and reject tampered pin digest
+    from t30_batch import reader as batch_reader
+
+    batch_reader.require_parent()
+    tampered = dict(batch_reader.PINS)
+    tampered["floors.py"] = "0" * 64
+    tamper_rejected = False
+    try:
+        batch_reader.require_parent(pins=tampered)
+    except ValueError:
+        tamper_rejected = True
+    require(tamper_rejected, "tampered sibling SHA-256 pin was not rejected")
+
+    # Verify non-isolated execution is rejected without writing __pycache__
+    non_iso = subprocess.run(
+        [str(E / "venv/Scripts/python.exe"), "-B", "-X", "utf8", str(READER), "--list"],
+        cwd=E,
+        creationflags=subprocess.CREATE_NO_WINDOW,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    require(non_iso.returncode == 2, f"non-isolated invocation must exit 2, got {non_iso.returncode}")
+    require(not any((E / "tools/t30_batch").rglob("__pycache__")), "__pycache__ found in tools/t30_batch")
+
+    return {
+        "passed": True,
+        "server": "t30_batch_readonly",
+        "tool_count": len(spec),
+        "pinned_siblings": len(batch_reader.PINS),
+        "tamper_pin_rejected": tamper_rejected,
+        "non_isolated_rejected": True,
+        "calls": calls,
+    }
+
+
+if __name__ == "__main__":
+    print(json.dumps(run_protocol(), ensure_ascii=False, indent=2))

@@ -1,0 +1,4 @@
+interface:
+  display_name: "暖通 CAD 工作流"
+  short_description: "从设计版本、风水试算到天正套绘准备、原生核验及图册审查"
+  default_prompt: "用 $autocad-hvac 只读检查当前环境和示例项目五层 H10 的资料与连接证据，说明还缺哪些设计工作。"

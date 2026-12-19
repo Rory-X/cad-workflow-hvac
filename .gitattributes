@@ -1,0 +1,4 @@
+# 发布器对原始字节做 SHA-256 锁定。保留各文件既有的 CRLF/LF，关闭自动转换与外部过滤。
+* -text -filter -ident
+*.py diff=python
+*.md diff=markdown

@@ -1,0 +1,60 @@
+{
+  "nodes": [
+    {
+      "id": "CHWS",
+      "type": "supply_root"
+    },
+    {
+      "id": "CHWR",
+      "type": "return_root"
+    },
+    {
+      "id": "T1",
+      "type": "tee"
+    },
+    {
+      "id": "T2",
+      "type": "tee"
+    },
+    {
+      "id": "FCU01",
+      "type": "terminal"
+    },
+    {
+      "id": "FCU02",
+      "type": "terminal"
+    }
+  ],
+  "edges": [
+    {
+      "from": "CHWS",
+      "to": "T1",
+      "system": "supply"
+    },
+    {
+      "from": "T1",
+      "to": "FCU01",
+      "system": "supply"
+    },
+    {
+      "from": "T1",
+      "to": "FCU02",
+      "system": "supply"
+    },
+    {
+      "from": "FCU01",
+      "to": "T2",
+      "system": "return"
+    },
+    {
+      "from": "FCU02",
+      "to": "T2",
+      "system": "return"
+    },
+    {
+      "from": "T2",
+      "to": "CHWR",
+      "system": "return"
+    }
+  ]
+}

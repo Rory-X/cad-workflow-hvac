@@ -1,0 +1,27 @@
+{
+  "raw": {
+    "B8": {
+      "END": [
+        8000.0,
+        7000.0,
+        3000.0
+      ],
+      "R2": 630.0,
+      "R27": 2000.0,
+      "R3": 200.0,
+      "RUNTIME": 1,
+      "S3": "送风",
+      "START": [
+        4000.0,
+        7000.0,
+        3000.0
+      ],
+      "class": "TCH_DBHVACDUCT",
+      "handle": "B8",
+      "layer": "DUCT-送风管",
+      "links": {}
+    }
+  },
+  "routes": {},
+  "sha256": "cd29cbaece202977fe125f4ba3a07680c81f6a153a3bbcfaf6a772cccd257285"
+}

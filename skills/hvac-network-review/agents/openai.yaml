@@ -1,0 +1,4 @@
+interface:
+  display_name: "暖通管网与图纸复核"
+  short_description: "核对送风渐缩、空调水供回管路、连接证据和设备静压的缺项"
+  default_prompt: "用 $hvac-network-review 检查这份管网数据的三通、供回路和设备端口，列出缺失证据。"

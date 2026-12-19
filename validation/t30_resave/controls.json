@@ -1,0 +1,10 @@
+{
+  "runs/verify-gz-8105529f4ed6/Full.dwg": "8105529f4ed678af55f391da816cca5adddaabaf76c27ec5b9208c5bab1080a6",
+  "runs/verify-recovered-3a2d6077cb54/Recovered.dwg": "3a2d6077cb54593ddcb65ad19374acce6aeaa0f4203e2a8549dcee9f27a73654",
+  "runs/verify-recovered-3a2d6077cb54/console/Check.scr": "a5bf97f79f0eb70469061090feeb7508dc35e09f8282abe3146d3e623c508702",
+  "runs/verify-recovered-3a2d6077cb54/console/facts.txt": "fbeb31c65635c8c2e238fa9166504ba3dd87baaeed297cd9cd46f47f5cedd06f",
+  "runs/verify-recovered-3a2d6077cb54/console/redirects.txt": "391094f66bdea62b7112b0edf1a1b1c508288b799533d438006564a985990463",
+  "runs/verify-recovered-3a2d6077cb54/console/stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "runs/verify-recovered-3a2d6077cb54/console/stdout.log": "62017eef61c28e30229272b40ac1bd2345ea671afb3b94f702e70a82fda9e312",
+  "runs/verify-recovered-3a2d6077cb54/console/Verify.dwg": "3a2d6077cb54593ddcb65ad19374acce6aeaa0f4203e2a8549dcee9f27a73654"
+}

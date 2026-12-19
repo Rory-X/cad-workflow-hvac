@@ -1,0 +1,4 @@
+interface:
+  display_name: "AutoCAD 自动化"
+  short_description: "基于受限的本地 CAD 接口与脚本示例，生成并复核独立工作图"
+  default_prompt: "用 $cad-automation 将已确认的风管试算方案输出为独立的 DWG 和 PDF 校样。"

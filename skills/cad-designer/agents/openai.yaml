@@ -1,0 +1,4 @@
+interface:
+  display_name: "CAD 制图复核"
+  short_description: "核对图框、图层、标注、图例与打印设置，区分样图和工程结论"
+  default_prompt: "用 $cad-designer 检查这份暖通图纸的图层、标注、比例与出图条件。"

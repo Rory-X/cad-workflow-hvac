@@ -1,0 +1,10 @@
+{
+  "flow_m3h": 1800,
+  "width_mm": 500,
+  "height_mm": 200,
+  "length_m": 10,
+  "roughness_mm": 0.1,
+  "temperature_c": 20,
+  "pressure_pa": 101325,
+  "rh_pct": 60
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "天正暖通原生建模"
+  short_description: "读取天正构件，推演风管改径与盘管三端联动，复核独立副本"
+  default_prompt: "用 $tangent-hvac-modeler 查找示例项目五层 W2 盘管，预览左移 500 mm 影响哪些接管，只读不改图。"
