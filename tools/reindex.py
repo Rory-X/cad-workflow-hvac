@@ -4,7 +4,11 @@ from html.parser import HTMLParser
 from urllib.parse import urlsplit
 import collections,hashlib,json,re,os,unicodedata
 ROOT=Path(__file__).resolve().parents[1]
-kb=ROOT/'kb'; here=kb/'source';root=Path('T30_INSTALL_ROOT')
+import sys
+sys.path.insert(0,str(ROOT/'tools'))
+import cad_runtime
+choice=cad_runtime.select(True)
+kb=ROOT/'kb'; here=kb/'source';root=choice.hvac.root
 read=lambda f:json.loads(f.read_text('utf-8-sig'))
 full=read(here/'base.json');sec=list(dict.fromkeys(row['section'] for row in full));assert len(sec)==6
 sec.insert(0,'本机工作流');sec.append('项目经验');cards=[]
@@ -14,7 +18,7 @@ def add(tag,title,why,limit,rel,terms=''):
 add('01 · 入口','从这里开始｜$autocad-hvac','可以直接说：“用 $autocad-hvac 读取示例项目项目副本，核对标准层风管试算，输出独立 DWG、PDF 和待复核项。”','默认不修改已打开的图纸。分析与生成分开，示意图不是项目施工图。','skills/autocad-hvac/SKILL.md','入口 启动 开始 试算 工作流 调用 一键')
 add('02 · 读图','先看对象｜$autocad-tangent-inspect','读取本机图层、顶层图元、天正类记录、句柄示例。可比较 T30 样图和示例项目建筑底图的对象结构。','读图模块不写 DWG，不用未知实体的包围盒量尺寸，不能据此断言楼层设备数量。','skills/autocad-tangent-inspect/SKILL.md','读图 ACadSharp TCH_DUCTNODE TCH_PIPE 代理')
 add('03 · 数据核对','支路与水路｜$hvac-network-review','输入有序风口，计算剩余风量与候选断面；按完整路径检查静压。水系统图用明确节点和边检查三通、流向与供回路。','没有标高和端口证据的交叉点不自动合并。缺参数返回待核，不把缺项按零计算。','skills/hvac-network-review/SKILL.md','三通 风机盘管 水管 拓扑 管网 渐缩 水力')
-add('04 · 独立输出','生成可编辑校样｜$cad-automation','先生成普通 DXF，再用 E 盘 AutoCAD 2024 Core Console 另存 DWG 并输出 PDF；核对图层、实际对象数量与文字。','此处不是直接控制已打开的图纸。不会给活动窗口发按键或向原 DWG 写入。','skills/cad-automation/SKILL.md','MCP R24.3 PDF DXF DWG AutoLISP accoreconsole')
+add('04 · 独立输出','生成可编辑校样｜$cad-automation','先生成普通 DXF，再用 选定的 AutoCAD Core Console 另存 DWG 并输出 PDF；核对图层、实际对象数量与文字。','此处不是直接控制已打开的图纸。不会给活动窗口发按键或向原 DWG 写入。','skills/cad-automation/SKILL.md','MCP PDF DXF DWG AutoLISP accoreconsole')
 add('05 · 交付前','复核与审图｜$cad-designer','核对房间、送风与回风路径、分区、标注、图框、图纸版本、出图比例和图例。记录每个问题的位置及复核办法。','排烟工况、房间用途与适用依据需要专业复核；不以示例数据作为选型。','skills/cad-designer/SKILL.md','审图 标准 制图 设计 标注')
 add('项目 · 示例项目','示例项目办公建筑｜用户条件与未决项','仅夏季制冷；地下层引出冷冻水，屋顶布置冷却塔；设备房可分区服务多间办公室。独立处理一层餐饮可选分体机及地下防排烟。','项目偏好与设计条件分开。可不设回风管不意味着无需空气回流。','projects/SampleProject/brief.md','示例项目 制冷 车库 餐厅 水路 排烟 地下室 单冷 办公楼')
 add('案例 · 三办公室','风管渐缩｜三房间示例数据','采用 V3 表的演示输入：600、700、500 m³/h，干管限速 5 m/s、支管 3 m/s、内高 200 mm。计算后按候选宽度向上取整。','输入可改为 2–6 间办公室。示例缺机外静压及各路径阻力，保留为待核。','cases/office.json','风量 风机盘管 静压 渐缩 变径 FGSL')
@@ -26,7 +30,7 @@ for file in sorted((kb/'notes').glob('*.json')):
  if set(r)!={'tag','title','why','limit','search'} or any(not isinstance(v,str) or not v.strip() or len(v)>2000 for v in r.values()):raise ValueError(f'笔记必须包含 5 个非空文本字段：{file.name}')
  cards.append(dict(**r,section=sec[-1],links=[]))
 # Match the installed release instead of inferring command names from aliases.
-tmn=(root/'sys24x64/TCH.TMN').read_text('gb18030').splitlines(); pgp=(root/'sys/acad.pgp').read_text('gb18030',errors='replace').splitlines()
+tmn=(choice.modules/'TCH.TMN').read_text('gb18030').splitlines(); pgp=(root/'sys/acad.pgp').read_text('gb18030',errors='replace').splitlines()
 for o in full:
  if 'cmd' in o:
   raw=tmn[o['menu']-1].strip().upper();alias=pgp[o['pgp']-1].strip().upper();assert raw.endswith(']'+o['cmd']) and re.sub(r'\s+','',alias)==o['alias']+',*'+o['cmd'],o['cmd']

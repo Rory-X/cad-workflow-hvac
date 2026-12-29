@@ -72,6 +72,10 @@ def host(pid):
     pid_ok(pid)
     for key in ["eng.py", "t30_lab/trial.py"]:
         require(sha(regular(BASE / "tools" / key)) == PINNED[key], "桌面依赖发生变化")
+    import cad_runtime
+    choice = cad_runtime.select(True)
+    require(choice.host.release == "24.3" and choice.hvac.generation == "30V1"
+            and choice.profile == "THvac30V1" and choice.language == "zh-CN", "旧实验适配器不能跨版本复用")
     from t30_lab import trial
 
     mu = win32event.CreateMutex(None, False, r"Local\CadWorkflowT30S1Lab")

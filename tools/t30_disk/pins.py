@@ -1,4 +1,4 @@
-READER_SHA = "17dca014f24bce741734ae0a9a4cad669cd973cbfbd2d1d9bd388195560e51e1"
+READER_SHA = "b42e692d18705b5bfe5431f166ea1979440ce835eb8d49e07cdcab467dae81b7"
 H13_FILES = {
     "h13-01": (
         "01-S1-改宽630-界面恢复.dwg",

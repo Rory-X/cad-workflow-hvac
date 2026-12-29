@@ -13,6 +13,7 @@ import workspace_auth as auth
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--versions', action='store_true', help='Read-only version and interface inventory')
     mode.add_argument('--status', action='store_true')
     mode.add_argument('--revoke', metavar='REQUEST_ID')
     mode.add_argument('--import-copy', type=Path, metavar='DWG')
@@ -29,7 +30,10 @@ def main():
     if args.allow_native_cad and not args.project_session:
         parser.error('--allow-native-cad requires --project-session')
     try:
-        if args.status:
+        if args.versions:
+            from cad_interfaces import report
+            result = report()
+        elif args.status:
             result = auth.status(args.request_id)
         elif args.revoke is not None:
             result = auth.revoke(args.revoke)

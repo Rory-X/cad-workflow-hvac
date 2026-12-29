@@ -13,7 +13,7 @@ from t30_local.model import valid_hash, handle
 from . import VERSION
 
 SCRIPT = Path(__file__).with_name("inspect.ps1").resolve()
-PIN = "e5c71e1221cb10fb5ca7c02b4d7ec12c858f68b3b6bd6501e4cedffd7bf0e12e"
+PIN = "f3a851b89e0f85170642fdea192dade6747a0b4723584ac3fad32b42a5a8cc71"
 LIB = BASE / "bin/ACadSharp.dll"
 DLL = "35dd60d4f18ac6eedf5caf70e279ec572b34548993aaf2b50c8a2bdeaa4ef1f5"
 MODES = ("model", "paper", "definition")

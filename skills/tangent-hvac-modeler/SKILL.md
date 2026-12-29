@@ -5,6 +5,8 @@ description: 在 AutoCAD 2024 与天正 T30 中按图层、位置或句柄检索
 
 # 天正原生建模与会话保护
 
+先用 `cad_versions` 确认宿主、插件、接口与配置。以下历史 T30 实验流程不得移植到 T20 或未核实版本。默认交付走 `deliver_dwg` 与[分阶段试改验收](../../versioning/native-dwg.md)，项目工作副本回读不代表完整原生主图通过验收。
+
 **多口风量改动与存图核对**：按[合并意图与改稿](references/flow.md)，同源同版同盘管，`t30_intent_resolve` → `t30_intent_plan` → `t30_flow_review` → `t30_flow_compare`。先保留各口指定量与未改口，再核共段抵消；文字、改径建议不并入原意图。1.18 只读，不提供批量写入。
 
 **大图局部抽查**：按点位、图名窗口、指定句柄及已定位冲突分批读局部原始字段时，先读[范围与双读条件](references/spot.md)。`t30_spot_plan` 只读磁盘，`t30_spot_replay` 只对历史归档；新 `t30_spot_live` 仅用户指定、独立、完整、已保存且只读打开的副本，不操作活动原件。不能将分批结果拼成现场管网。

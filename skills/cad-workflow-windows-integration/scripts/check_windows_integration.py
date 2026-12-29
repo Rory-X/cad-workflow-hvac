@@ -50,7 +50,7 @@ def win_flags() -> int:
 def run_hidden(args: list[str], cwd: Path, timeout: int = 45) -> dict[str, Any]:
     try:
         env = os.environ.copy()
-        env.setdefault("CAD_WORKFLOW_ROOT", str(cwd))
+        env["CAD_WORKFLOW_ROOT"] = str(cwd)
         if args and Path(args[0]).name.lower() in {"python.exe", "python"}:
             env["CAD_WORKFLOW_PYTHON"] = str(Path(args[0]).resolve())
         p = subprocess.run(
@@ -151,15 +151,14 @@ def check_environment(root: Path, py: Path) -> dict[str, Any]:
         except Exception as exc:
             sources = {"error": f"{type(exc).__name__}: {exc}"}
 
-    candidate_paths = [
-        Path(os.environ.get("AUTOCAD_CORE_CONSOLE", str(Path(os.environ.get("AUTOCAD_INSTALL_ROOT", "")) / "accoreconsole.exe"))),
-        Path(os.environ.get("AUTOCAD_EXE", str(Path(os.environ.get("AUTOCAD_INSTALL_ROOT", "")) / "acad.exe"))),
-        Path(os.environ.get("AUTOCAD_CORE_CONSOLE", str(Path(os.environ.get("AUTOCAD_INSTALL_ROOT", "")) / "accoreconsole.exe"))),
-        Path(os.environ.get("AUTOCAD_EXE", str(Path(os.environ.get("AUTOCAD_INSTALL_ROOT", "")) / "acad.exe"))),
-        Path("T30_INSTALL_ROOT/TGStart.exe"),
-        Path("T30_INSTALL_ROOT/sys/ThvacUserData.ini"),
-        root / "bin/ACadSharp.dll",
-    ]
+    detected = json_command(py, f"import sys,json;sys.path.insert(0,{str(root / 'tools')!r});"
+                            "import cad_runtime;print(json.dumps(cad_runtime.discover()[0]))", root)
+    runtime = detected.get("json") or {"issues": ["runtime_discovery_failed"]}
+    candidate_paths = [root / "bin/ACadSharp.dll"]
+    for c in runtime.get("plain_candidates", []):
+        candidate_paths.extend((Path(c["console"]), Path(c["root"]) / "acad.exe"))
+    for c in runtime.get("native_candidates", []):
+        candidate_paths.extend((Path(c["interface"]), Path(c["tangent_root"]) / "sys/ThvacUserData.ini"))
     cad_files = [{"path": str(p), "exists": p.is_file(), "sha256": sha256(p) if p.is_file() else None} for p in candidate_paths]
 
     env_code = (
@@ -172,7 +171,7 @@ def check_environment(root: Path, py: Path) -> dict[str, Any]:
         "missing_required_files": missing,
         "python": env,
         "dependencies": deps,
-        "autocad_t30_files": cad_files,
+        "autocad_t30_files": cad_files, "runtime": runtime,
         "sources": {k: {x: v.get(x) for x in ("version", "profile", "file", "use") if x in v} for k, v in sources.items() if isinstance(v, dict)},
     }
 
@@ -182,7 +181,7 @@ def check_agent(root: Path, py: Path) -> dict[str, Any]:
     identity = {k: os.environ.get(k) for k in env_names if os.environ.get(k)}
     skill = root / "skills/cad-workflow-windows-integration/SKILL.md"
     server_code = (
-        "import sys, json; sys.path.insert(0, r'" + str(root / "tools") + "'); "
+        f"import sys, json; sys.path.insert(0, {str(root / 'tools')!r}); "
         "import server; print(json.dumps({'module':'server','tool_count':len(server.app._tool_manager._tools) if hasattr(server.app, '_tool_manager') else None}, ensure_ascii=False))"
     )
     server = json_command(py, server_code, root, 90)
@@ -192,12 +191,12 @@ def check_agent(root: Path, py: Path) -> dict[str, Any]:
     except Exception:
         reader_json = {"failed": reader["returncode"] != 0, "stdout_tail": reader["stdout"][-500:], "stderr_tail": reader["stderr"][-500:]}
     doctor_code = (
-        "import sys, json; sys.path.insert(0, r'" + str(root / "tools") + "'); "
+        f"import sys, json; sys.path.insert(0, {str(root / 'tools')!r}); "
         "from localcad import doctor; print(json.dumps(doctor(), ensure_ascii=False, default=str))"
     )
     doctor = json_command(py, doctor_code, root, 90)
     cad_probe_code = (
-        "import sys, json; sys.path.insert(0, r'" + str(root / "tools") + "'); "
+        f"import sys, json; sys.path.insert(0, {str(root / 'tools')!r}); "
         "from cad_probe import find_core; "
         "print(json.dumps({'autocad_core_console': str(find_core()), 'discovered': True}, ensure_ascii=False))"
     )
@@ -240,9 +239,22 @@ def derive_status(env: dict[str, Any], agent: dict[str, Any], scope: dict[str, A
     doctor = agent.get("cad_doctor") or {}
     if doctor.get("missing"):
         partial.append("autocad_or_t30_dependency_missing")
-    if doctor.get("profile_R243_THvac30V1") is not True:
-        partial.append("THvac30V1_profile_not_verified")
-    if not scope.get("authorized_paths"):
+    if not doctor.get("profile_detected"):
+        partial.append("unique_hvac_profile_not_found")
+    if not agent.get("cad_probe", {}).get("discovered"):
+        partial.append("authenticated_console_not_found")
+    if not agent.get("server_import", {}).get("tool_count"):
+        partial.append("mcp_unavailable")
+    if any(not v["found"] for v in env["dependencies"].values()):
+        partial.append("python_dependencies_missing")
+    if not doctor.get("reader_hash_ok"):
+        partial.append("disk_reader_not_verified")
+    runtime = doctor.get("runtime", {})
+    if runtime.get("interface_check", {}).get("status") != "declarations_match":
+        partial.append("native_interface_unconfirmed")
+    if runtime.get("capabilities", {}).get("plain_dwg") != "verified_project_probe":
+        partial.append("no_current_project_write_evidence")
+    if not any(a.get("is_file") for a in scope.get("authorized_paths", [])):
         partial.append("no_authorized_drawing_copy_supplied")
     if blocked:
         return "blocked", blocked, partial
@@ -268,7 +280,7 @@ def main() -> int:
     status, blocked, partial = derive_status(env, agent, scope)
     result = {
         "schema": SCHEMA,
-        "summary": {"status": status, "project_root": str(root), "python_used": str(py)},
+        "summary": {"status": status, "scope": "integration_only", "native_write_verified": False, "project_root": str(root), "python_used": str(py)},
         "source_revision": source_revision(root),
         "environment": env,
         "agent_integration": agent,
@@ -276,7 +288,7 @@ def main() -> int:
         "engineering_feedback": [],
         "next_actions": [
             "如果状态为 blocked，先修复源码/自锁/路径问题，不要接触活动 DWG。",
-            "如果状态为 partial，补齐 AutoCAD/T30/许可或传入明确授权的 DWG 副本。",
+            "如果状态为 partial，运行 cad_versions 分层核对宿主、插件、许可和读取器，保留可用的离线或普通 DWG 能力。",
             "环境通过后再按 t30_scope_dwg → t30_disk_inventory → t30_system_bind 进入图纸与暖通工程反馈。",
         ],
         "refusal_reasons": blocked,

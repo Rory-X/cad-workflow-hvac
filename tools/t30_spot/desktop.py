@@ -85,7 +85,7 @@ def request(path, key, handles, digest, pid, confirmation):
 
 
 HEADER = Path(__file__).resolve().with_name("header.ps1")
-PIN = "37494dd703f49354d061be488e6ab26eb2f01f09a8629e537f5667161cd24515"
+PIN = "f8132555a897c2f7a6788c3654beaf07620946a81da13e2efa1d95d70353851d"
 
 
 def hints(p, key, family, units):

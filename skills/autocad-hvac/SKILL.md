@@ -1,6 +1,6 @@
 ---
 name: autocad-hvac
-description: 编排本机 AutoCAD 2024 与天正暖通 T30 的跨阶段任务，包括环境自检、图纸盘点、设计基准、风水试算、独立校样、原生套绘准备和交付审查。适合示例项目办公楼及同类项目，也用于查询 H01–H10 历史验证与能力边界。
+description: 编排选定的 AutoCAD 与天正暖通 T20/T30 的跨阶段任务，包括环境自检、图纸盘点、设计基准、风水试算、独立校样、原生套绘准备和交付审查。适合示例项目办公楼及同类项目，也用于查询 H01–H10 历史验证与能力边界。
 ---
 
 # 暖通 CAD 工作流总入口
@@ -11,7 +11,8 @@ description: 编排本机 AutoCAD 2024 与天正暖通 T30 的跨阶段任务，
 
 |用户要解决的问题|技能与工具|
 |---|---|
-|安装状态、命令、原图有什么|`cad_doctor` → `search_hvac`（注明菜单/别名出处）→ `$autocad-tangent-inspect` / `inspect_dwg`；需查桌面时另用 `t30_session_status`|
+|原生交付|先读[版本矩阵](../../versioning/native-dwg.md)，`cad_versions` → 授权项目内 `deliver_dwg` → 独立试改 → `dwg_delivery_status`。普通校样、T3 与代理显示不作原生验收|
+|安装状态、命令、原图有什么|`cad_versions` → `cad_doctor` → `search_hvac`（注明菜单/别名出处）→ `$autocad-tangent-inspect` / `inspect_dwg`；需查桌面时另用 `t30_session_status`|
 |选哪版数据、改了哪些房间|`$hvac-design-master`：`review_hvac_floor`、`diff_hvac_floors`|
 |DWG 与台账联动、风水阻力、回流、换机或移位后的重算、逐时冷源与散热|先 `t30_disk_inventory`，再 `t30_system_bind` → `t30_system_review`；读 `$hvac-network-review` 的 `references/systems.md`。单层试算不是选机或消防验收|
 |负荷、系统方案、选型是否够|`$hvac-engineering-design` 负责工况与边界；`$hvac-network-review` 负责 `read_v3`、`check_airflow`、`check_peak`、`check_air_state`、`check_water`|

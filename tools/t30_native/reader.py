@@ -22,16 +22,29 @@ PINS: dict[str, str] = {
     "cua_guard.py": "71219070354342e83c440584c73dc24b4c5af395910aeae429bac0a142aa46c6",
     "executor.py": "94f5a67b6b50b7cbcbf31565554912b95cf134db3c9cca610f36330bb43dd5af",
     "generator.py": "b0896ce35d8887c0bba63a06bd133663e6dc16499f5e1bd040a58a36ce1fd115",
-    "guard.py": "c12b7492a2f99a3d3a3c98f199d2e14bad09d3997ee14417e8e8a022167881c5",
+    "guard.py": "a31f691f2776f530fad37c5306007fc0849d29e47af6db3dd33af715e7684e7d",
     "intent_registry.py": "cbc09751fbe9c5e60ea14f6acd4a2fafa1199b795cd1a5a6a8a3795b45c620a3",
-    "ledger.py": "bb1847f2494839d28bc5b226766cbdd40284fecb7e9b98d0856a89ea03f747f4",
-    "live_bridge.py": "e5949e5aae784511500303bcd41c30514b94f598c633ff2f3e75bf3a5e599e11",
-    "live_reader.py": "c81f361c5670ddacc8434b0e396c0dcfebd8f17785022b4af78d520c3bc5d609",
+    "ledger.py": "2da04e43bed08f54762d84529c943230b8dc83e9495934fa1281221fd1e2d8ec",
+    "live_bridge.py": "ffbf20e5da7861f8ac659f6f2958a68acc11024f77bf01d77a30c2943067f419",
+    "live_reader.py": "6aea330d52a9d173acbb8aa98c7d00942a3717a1873988c0ad47a86523b1d06a",
     "log_replay.py": "059b2d2765688dc9cbefd0bc0e3241a427521d2a2e10fbe9f258dd928292166f",
-    "model.py": "cbd94ebe8ca878e4fd2c75d88eceba2a6b570677b9561a714b29ae397cb4da5d",
+    "model.py": "6d791edfef5f7539154f8f931729ef2e0a4e9baac7968756943eecdc409fcb7c",
     "modifier.py": "6220f7c2b86295d28c3578b4dbd2e59c932db2e857ae7e1f43e13fe71bf0aed5",
     "reconnect.py": "5469f76077428278aa78315be03dca5d49671c9ddcb504e20fad50eb97164ef7",
     "split_sheets.py": "7fd1600b660275e3a5e384d8abe1f7a693729b157d3de4c505295d32715f8e8a",
+}
+
+
+RUNTIME_PINS = {
+    "cad_runtime.py": "b57858020bd9486cc18f0f4bb63ca5e059c9ceaeae5fe307ebcccf63ced05d94",
+    "cad_interfaces.py": "f865d517576719ef4bd2dc4625076bb940caab79d73c8a15f9ac0893bc9fecee",
+    "cad_probe.py": "9b76208da8b0e546383bddfadbb554a027c0951801b260e3dea41bd31b389f1a",
+    "workspace_auth.py": "a3c4c6aab9474b8616cc06afe44f7b12c78328541e31ee3f590b5c95fe811377",
+    "t30_checkpoint/declarations.ps1": "6cc928d8147a1ed9ad681bb3b772ab8f434ccb319011145b2b2d61ac48a2f0f9",
+    "native_acceptance.py": "2c7b630ac8325218bea6c71c6d0b0a808be14e51905719c9a90b0896913f39cd",
+    "dwg_delivery.py": "7239376b7b7fb7532f9dbdbd58ea8427b618c258e35587a87a4d5a6845e9218f",
+    "dwg_inventory.ps1": "c896feae8cd6db13e93bc4849be948bace93609fd0b846509e3c7672a1c6149f",
+    "t30_labels/links.py": "cff9f5c6e2fafc5e26d903e9ab1615445b3fb7910c13cd815fe23b2f522b8c8d",
 }
 
 
@@ -67,6 +80,8 @@ def require_runtime() -> None:
     expected_names = set(PINS) | {"reader.py"}
     if siblings != expected_names:
         raise ValueError(f"组件目录文件集合异常（含未登记文件或 __pycache__）: {sorted(siblings ^ expected_names)}")
+    for fname, digest in RUNTIME_PINS.items():
+        _check_pinned_file(BASE / "tools" / fname, digest)
     for fname, digest in PINS.items():
         _check_pinned_file(HERE.parent / fname, digest)
 
@@ -139,7 +154,7 @@ def t30_native_probe_live_t30(
     license_basis: str = "",
     license_declaration: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """只读探测 AutoCAD 2024 + THvac30V1 宿主、六态许可兼容性与五维状态（默认不附着活动 COM 进程；需显式传 allow_com_attach=True）。"""
+    """只读探测选定 AutoCAD + 天正暖通 宿主、六态许可兼容性与五维状态（默认不附着活动 COM 进程；需显式传 allow_com_attach=True）。"""
     if allow_com_attach is not True:
         return {
             "attached": False,
@@ -152,7 +167,7 @@ def t30_native_probe_live_t30(
             "ready_for_zero_doc_write": False,
             "com_attach_gated": True,
             "presets": read_t30_ini_presets(),
-            "reason": "离线伴随服务默认不附着活动 COM 进程；如需只读探测运行中的 AutoCAD 2024，请显式传 allow_com_attach=True。",
+            "reason": "离线伴随服务默认不附着活动 COM 进程；如需只读探测运行中的 AutoCAD，请显式传 allow_com_attach=True。",
         }
     return {
         "attached": True,

@@ -12,7 +12,7 @@ from t30_recovery import store as layer
 from . import codec
 
 SCRIPT = Path(__file__).resolve().with_name("notes.ps1")
-PIN = "579c4ac8d29b883746f579a75dcfa2082fe2c6565dce0a7c133c71a78b22b36f"
+PIN = "20dc33de06671a43590b811dd392afb10c6ab703917a15b04e58b657fc4547e0"
 
 
 def stamp(source, key):

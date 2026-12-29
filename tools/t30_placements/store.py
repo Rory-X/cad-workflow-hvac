@@ -14,7 +14,7 @@ from t30_disk import store, codec
 from . import VERSION, geometry as g
 
 BRIDGE = Path(__file__).resolve().with_name("placement.ps1")
-PIN = "f8b02dff1ff6448989a7af0ce06d953a321bbed7d4938f6d2ea1ea1828539d96"
+PIN = "900f6478a0c1e56b9f0e46fc6366d896227ae9402d82e1a1866675ad7033c6a6"
 DLL = "35dd60d4f18ac6eedf5caf70e279ec572b34548993aaf2b50c8a2bdeaa4ef1f5"
 TITLE = "TCH_DRAWINGNAME"
 SUPPORTED = codec.TYPES | {TITLE}

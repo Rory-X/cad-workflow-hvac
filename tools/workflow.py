@@ -22,11 +22,39 @@ def run_SampleProject():
 def cli():
     parser=argparse.ArgumentParser(description='本机暖通校核与独立出图');sub=parser.add_subparsers(dest='mode',required=True)
     for m in ['doctor','SampleProject']:sub.add_parser(m)
+    sub.add_parser('versions')
+    delivery=sub.add_parser('deliver')
+    delivery.add_argument('source',type=Path)
+    delivery.add_argument('--generation',choices=('20V10','30V1'))
+    sub.add_parser('delivery-status').add_argument('job_id')
+    for phase in ('delivery-challenge','delivery-verify'):
+        p=sub.add_parser(phase)
+        p.add_argument('job_id')
+        p.add_argument('--review-sha256',required=True)
+        p.add_argument('--pid',type=int,required=True)
+        p.add_argument('--basis',required=True)
+        p.add_argument('--license-confirmed',dest='confirmed',action='store_true')
+        if phase=='delivery-verify':
+            p.add_argument('--challenge-sha256',required=True)
+            p.add_argument('--approve-trial',action='store_true')
     a=sub.add_parser('search');a.add_argument('query');a.add_argument('--section',default='');a.add_argument('--limit',type=int,default=7)
     a=sub.add_parser('inspect');a.add_argument('source');a.add_argument('--find',default='');a.add_argument('--layer',default='');a.add_argument('--full',action='store_true')
     for m in ['air','water','state','peak','sheet','v3']:sub.add_parser(m).add_argument('source')
     x=parser.parse_args();m=x.mode
     if m=='doctor':return doctor()
+    if m=='versions':
+        from cad_interfaces import report
+        return report()
+    if m=='deliver':
+        from dwg_delivery import package
+        return package(x.source,x.generation)
+    if m=='delivery-status':
+        from dwg_delivery import status
+        return status(x.job_id)
+    if m in ('delivery-challenge','delivery-verify'):
+        import native_acceptance
+        fn=native_acceptance.verify if m=='delivery-verify' else native_acceptance.challenge
+        return fn(**{k:v for k,v in vars(x).items() if k!='mode'})
     if m=='search':return index_search(x.query,x.section,x.limit)
     if m=='inspect':return scan(x.source,x.find,x.layer,x.full)
     if m=='SampleProject':return run_SampleProject()

@@ -1,3 +1,4 @@
+param([string]$InspectHvac, [string]$ExpectedHash)
 # Fixed metadata only. No COM instance, installer or registry write. stdout for use in isolated checks.
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
@@ -16,7 +17,7 @@ public static class T30StaticContract {
    if(d.lpValue==IntPtr.Zero || depth>3)throw new Exception("invalid type");
    return v.ToString()+"("+TypeOf(Marshal.PtrToStructure<TYPEDESC>(d.lpValue),depth+1)+")";
  }
- public static List<object> Describe(string path) {
+ public static List<object> Describe(string path, bool inventory) {
    ITypeLib lib; const int REGKIND_NONE=2;
    int hr=LoadTypeLibEx(path,REGKIND_NONE,out lib); if(hr!=0)Marshal.ThrowExceptionForHR(hr);
    var res=new List<object>();
@@ -36,7 +37,7 @@ public static class T30StaticContract {
         try{
          ti.GetFuncDesc(j,out fp); var f=Marshal.PtrToStructure<FUNCDESC>(fp);
          string[] ns=new string[1];int got;ti.GetNames(f.memid,ns,1,out got);
-         if (got!=1||!names.Contains(ns[0]))continue;
+         if (got!=1||(!names.Contains(ns[0]) && !inventory))continue;
          if(f.cParams<0||f.cParams>16)throw new Exception("parameter count");
          var ps=new List<object>();
          for(int k=0;k<f.cParams;k++){
@@ -54,9 +55,14 @@ public static class T30StaticContract {
 }
 "@
 $pins=[ordered]@{
-'T30_INSTALL_ROOT/sys24x64/tch10_PipeBaseCom24.dll'='992BF61E7BD1A35B93C377C481F8A2DF5943E2732E4887DF393065FD67C19FC1';
+([IO.Path]::Combine([string]$env:T30_INSTALL_ROOT,'sys24x64','tch10_PipeBaseCom24.dll'))='992BF61E7BD1A35B93C377C481F8A2DF5943E2732E4887DF393065FD67C19FC1';
 'C:/Program Files/Common Files/Autodesk Shared/acax24chs.tlb'='B7A25740106ADAC600E43570675AA9CAC8A971768792B0365A2FACB653A77872';
 'C:/Program Files/Common Files/Autodesk Shared/axdb24chs.tlb'='37CA7EB74DB3D191F71B026EDE1C1ABBB5721984EBC0B048B621B090D8EDCEEE'}
+if($InspectHvac){
+  if($InspectHvac -notmatch '^[a-zA-Z]:\\.+\\sys(24|25)x64\\tch10_PipeBaseCom\1\.dll$' -or $ExpectedHash -cnotmatch '^[0-9a-f]{64}$'){throw 'unsupported inspection'}
+  # Inventory only, never substitute this runtime digest for the legacy release pins.
+  $pins=[ordered]@{$InspectHvac=$ExpectedHash.ToUpperInvariant()}
+}elseif(!$env:T30_INSTALL_ROOT){throw 'T30_INSTALL_ROOT required for legacy contract'}
 $result=[ordered]@{}
 foreach($p in $pins.Keys){
   $f=Get-Item -LiteralPath $p
@@ -64,7 +70,7 @@ foreach($p in $pins.Keys){
   $s=[IO.File]::Open($p,'Open','Read','Read')
   try{
     if([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($s)) -cne $pins[$p]){throw 'unexpected library'}
-    $types=[T30StaticContract]::Describe($p)
+    $types=[T30StaticContract]::Describe($p,[bool]$InspectHvac)
     $result[[IO.Path]::GetFileName($p)]=[ordered]@{sha256=$pins[$p].ToLowerInvariant();types=$types}
   }finally{$s.Dispose()}
 }

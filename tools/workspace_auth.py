@@ -19,8 +19,10 @@ import shutil
 import sqlite3
 import time
 
+import cad_runtime
+
 ROOT = Path(__file__).resolve().parents[1]
-STATE = ROOT / "runs" / ".cad-access-v2"
+STATE = ROOT / "runs" / ".cad-access-v3"
 REQUEST_TTL = 900
 MAX_HOURS = 24 * 30
 
@@ -83,6 +85,7 @@ class Grant:
     issued: int
     adapter: str
     adapter_sha256: str
+    runtime_id: str
 
     @property
     def folder(self):
@@ -100,6 +103,8 @@ class Grant:
         check(_directory_id(self.project) == self.project_id, '项目目录已被替换。')
         _output(self.project, self.output)
         check(re.fullmatch('[0-9a-f]{64}', self.adapter_sha256))
+        check(self.runtime_id == cad_runtime.binding(self.adapter, self.native),
+              '主机、版本、配置或插件已变化，请重新选择并授权。')
 
     def question(self):
         text = ('是否确认本机 CAD 许可可用于本次测试，并允许在隔离测试目录中新建一张测试图，'
@@ -137,6 +142,8 @@ def _store(*, create=False):
                    started INTEGER, expires INTEGER, output_id TEXT, result_hash TEXT)''')
                 con.execute('''CREATE TABLE IF NOT EXISTS imports (
                    source TEXT PRIMARY KEY, grant_id TEXT, original TEXT, sha TEXT)''')
+                con.execute('''CREATE TABLE IF NOT EXISTS deliveries (
+                   job TEXT PRIMARY KEY, grant_id TEXT, receipt_hash TEXT)''')
             yield con
     finally:
         con.close()
@@ -179,12 +186,12 @@ def propose(adapter, *, project_root=None, output_root=None, project_session=Fal
     adapter = safe_path(adapter, existing=True)
     g = Grant(secrets.token_hex(16), 'project' if project_session else 'test', str(project),
               _directory_id(project), str(output), allow_native_cad, hours if project_session else 0,
-              int(time.time()), str(adapter), digest(adapter))
+              int(time.time()), str(adapter), digest(adapter), cad_runtime.binding(adapter, allow_native_cad))
     g.validate()
     with _store(create=True) as con:
         con.execute('INSERT INTO grants(id,payload,state) VALUES (?,?,?)', (g.request_id, _pack(g), 'pending'))
     return dict(status='awaiting_user', request_id=g.request_id, question=g.question(),
-                mode=g.mode, valid_seconds=REQUEST_TTL, cad_write_verified=False)
+                mode=g.mode, runtime_id=g.runtime_id, valid_seconds=REQUEST_TTL, cad_write_verified=False)
 
 
 def consume(request_id):
@@ -252,6 +259,8 @@ def _active(row):
     g.validate()
     check(g.mode == 'project' and row['result_hash'] and row['started'] <= time.time() < row['expires']
           and row['expires'] <= row['started'] + g.hours*3600 + 300, '项目授权已过期或无效。')
+    check(digest(g.adapter) == g.adapter_sha256 and digest(g.folder/'probe.dwg') == row['result_hash'],
+          '已验证的控制台或证据发生变化。')
     check(_directory_id(g.output) == row['output_id'], '输出目录已被替换。')
     return g
 
@@ -268,12 +277,15 @@ def status(request_id=None):
         state = row['state']
         if state == 'pending' and not 0 <= time.time()-g.issued < REQUEST_TTL:
             state = 'expired'
+        if state == 'tested':
+            g.validate()
+            check(digest(g.folder/'probe.dwg') == row['result_hash'])
         if state == 'active':
             if time.time() >= row['expires']:
                 state = 'expired'
             else:
                 _active(row)
-        return dict(status=state, active=state == 'active', mode=g.mode, request_id=g.request_id,
+        return dict(status=state, active=state == 'active', mode=g.mode, request_id=g.request_id, runtime_id=g.runtime_id,
                     project_root=g.project if g.mode == 'project' else None, output_root=g.output,
                     expires_at_s=row['expires'] if g.mode == 'project' else None,
                     native_allowed=state == 'active' and g.native, active_document_write=False,
@@ -301,6 +313,19 @@ def require_project(*, source=None, output=None, binding=None, native=False):
                 check(original.is_relative_to(Path(g.project)) and digest(original) == item['sha'] == digest(p),
                       '项目源文件或登记副本已变化。')
     return g
+
+
+def delivery_key(grant, job_id, *, fingerprint_file=None):
+    """Trusted engine store only. Never import a decision from an exported receipt."""
+    with _store() as con:
+        check(_active(_row(con, grant.request_id)) == grant and grant.native)
+        if fingerprint_file is not None:
+            check(re.fullmatch("[0-9a-f]{64}", fingerprint_file))
+            con.execute("INSERT INTO deliveries VALUES (?,?,?)", (job_id, grant.request_id, fingerprint_file))
+        row = con.execute("SELECT receipt_hash FROM deliveries WHERE job=? AND grant_id=?",
+                          (job_id, grant.request_id)).fetchone()
+        check(row, "缺少本次验收的可信记录。")
+        return row["receipt_hash"]
 
 
 def import_copy(source):
@@ -334,4 +359,5 @@ def export_verified(source, job_dir, binding, key, *, native):
     dest = Path(g.output)/(job_dir.name+'.dwg')
     require_project(output=dest, binding=binding, native=native)
     _copy_new(job_dir/'result.dwg', dest, key)
+    require_project(output=dest, binding=binding, native=native)
     return str(dest)

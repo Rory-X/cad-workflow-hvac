@@ -930,7 +930,7 @@ def validate_formal_deliverable(
     *,
     job_dir: Path | None = None,
 ) -> dict[str, Any]:
-    """Strictly verify whether a (receipt, dwg_path, job_dir) qualifies as a formal CAD deliverable by replaying the entire on-disk evidence chain."""
+    """Replay the historical work-copy chain. The separate native trial gates delivery."""
     from . import live_bridge, modifier
 
     require(isinstance(receipt, dict), "回执必须为字典对象")
@@ -946,8 +946,8 @@ def validate_formal_deliverable(
         raise ValueError("Mock COM 测试夹具不得冒充真实 CAD 交付物")
     if receipt.get("live_cad_verified") is not True:
         raise ValueError("回执缺少 live_cad_verified=True 实机证明")
-    if receipt.get("deliverable_eligible") is not True:
-        raise ValueError("回执标记 deliverable_eligible=False，禁止进入正式交付包")
+    if receipt.get("work_copy_eligible") is not True or receipt.get("deliverable_eligible") is not False:
+        raise ValueError("回执未限定为工作副本")
     if receipt.get("verified_output") is not True or receipt.get("status") != "verified_copy":
         raise ValueError("回执未达到真实 verified_copy 验收状态")
     if receipt.get("binary_ac1032_verified") is not True:
@@ -1354,7 +1354,9 @@ def validate_formal_deliverable(
             )
 
     return {
-        "formal_deliverable_valid": True,
+        "formal_deliverable_valid": False,
+        "work_copy_verified": True,
+        "next": "deliver → native trial",
         "execution_mode": mode,
         "dwg_path": str(safe_dwg),
         "dwg_sha256": actual_sha,
@@ -2324,6 +2326,10 @@ def execute_live_t30_transaction(
             license_basis=license_basis,
             license_declaration=license_declaration,
         )
+        if not is_mock:
+            require(info["runtime"]["release"] == "24.3" and info["runtime"]["generation"] == "30V1"
+                    and info["profile"] == "THvac30V1"
+                    and info["runtime"]["language"] == "zh-CN", "当前配置仅适用受限原生验收，禁止复用 T30 命令")
         require(info["pid"] == expected_pid, f"实时宿主 PID {info['pid']} 与授权 {expected_pid} 不符")
         attempt = ExecutionGate.consume_single_shot(
             job_dir,
@@ -2756,7 +2762,10 @@ def execute_live_t30_transaction(
             "mock_com_harness": is_mock,
             "live_cad_verified": not is_mock,
             "verified_output": (not is_mock) and binary_ac1032_ok,
-            "deliverable_eligible": (not is_mock) and binary_ac1032_ok,
+            "work_copy_eligible": (not is_mock) and binary_ac1032_ok,
+            "deliverable_eligible": False,
+            "native_delivery": "unverified",
+            "runtime_id": info.get("runtime_id"),
             "binary_ac1032_verified": binary_ac1032_ok,
             "license_category": info.get("license_category"),
             "license_status": info["license_status"],
@@ -2786,17 +2795,19 @@ def execute_live_t30_transaction(
             "baseline_intact": verify_baseline_recovery(job_dir)["baseline_intact"],
         }
         grant_binding = _staged_review.get("grant_binding")
-        if grant_binding:
-            from workspace_auth import export_verified
-
-            receipt["project_output"] = export_verified(
-                source_path, job_dir, grant_binding, receipt["result_sha256"], native=True
-            )
+        if grant_binding and not is_mock:
+            from workspace_auth import require_project
+            grant = require_project(source=source_path, binding=grant_binding, native=True)
+            require(grant.runtime_id == info["runtime_id"], "项目宿主组合变化")
+            receipt["project_output"] = str(Path(grant.output) / (job_dir.name + ".dwg"))
         receipt_path = job_dir / "receipt.json"
         once_json(receipt_path, receipt)
         if not is_mock:
             try:
                 validate_formal_deliverable(receipt, result_path, job_dir=job_dir)
+                if grant_binding:
+                    from workspace_auth import export_verified
+                    export_verified(source_path, job_dir, grant_binding, receipt["result_sha256"], native=True)
             except Exception:
                 rejected_path = job_dir / "rejected_receipt.json"
                 if receipt_path.exists() and not rejected_path.exists():

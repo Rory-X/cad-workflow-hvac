@@ -2,7 +2,8 @@ param([Parameter(Mandatory)][string]$Drawing)
 # Emits only data. Never writes, executes input, initializes AutoCAD or loads third-party files from DWG folders.
 $ErrorActionPreference='Stop';[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
 [Threading.Thread]::CurrentThread.CurrentCulture=[Globalization.CultureInfo]::InvariantCulture
-$dll='CAD_WORKFLOW_ROOT\bin\ACadSharp.dll'
+$workflowRoot = [IO.Directory]::GetParent($PSScriptRoot).Parent.FullName
+$dll=Join-Path $workflowRoot 'bin\ACadSharp.dll'
 $expected='35DD60D4F18AC6EEDF5CAF70E279EC572B34548993AAF2B50C8A2BDEAA4EF1F5'
 $lib=[IO.File]::Open($dll,'Open','Read','Read')
 try {

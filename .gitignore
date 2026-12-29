@@ -53,6 +53,7 @@
 # 只保存核验代码、发布清单和说明；不收录 before/backup、快照、日志与回执。
 /validation/*
 !/validation/test_mcp.py
+!/validation/test_compat.py
 !/validation/requirements-lock.txt
 !/validation/sources.json
 !/validation/hvac_stage/

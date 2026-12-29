@@ -302,6 +302,7 @@ def status(job_id):
         source_sha256=s.sha,
         review_sha256=rv["review_sha256"],
         allow_retry=False,
+        deliverable_eligible=False,
         verified_output=False,
         changes=p["changes"],
         can_write=False,
@@ -471,6 +472,7 @@ def dispatch(job_id, review_sha256, expected_pid, fresh_challenge, challenge_sha
         require(proc.returncode == 0 and json.loads(proc.stdout).get("ok") is True, "执行未确认")
         out = status(job_id)
         require(out["verified_output"], "回执未核成")
+        out.update(deliverable_eligible=False, native_delivery='unverified')
         out['project_result'] = access.export_verified(
             state[1].source, root, fresh_challenge['grant_binding'], out['receipt']['result_sha256'], native=True
         )

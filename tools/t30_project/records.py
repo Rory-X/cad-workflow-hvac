@@ -10,7 +10,7 @@ from t30_local import model
 from t30_disk import store
 
 SCRIPT = Path(__file__).resolve().with_name("guard.ps1")
-GUARD_SHA = "c1763f6cc3c09008d15a0505d6eaa99d5f8e8bed9d19f5e431a185e7b3a95da5"
+GUARD_SHA = "b6778b0f38d427bba4a9b86c66eff3537225ff098a14d743a795d131d949c4f1"
 EXTERNAL = (
     "external_blocks",
     "external_content",

@@ -105,11 +105,12 @@ class Snapshot(unittest.TestCase):
             ):
                 self.assertRaises(ValueError, host.process_stamp, 55)
 
-    def test_probe_identity(self):
+    @patch.object(host.cad_runtime, "select", return_value=NS(acad=Path("synthetic/acad.exe")))
+    def test_probe_identity(self, selected):
         valid = dict(
             pid=55,
             create_time=lambda: 1000.001,
-            exe=lambda: str(host.IMAGE),
+            exe=lambda: str(selected.return_value.acad),
             name=lambda: "ACAD.EXE",
             is_running=lambda: True,
         )

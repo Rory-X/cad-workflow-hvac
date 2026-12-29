@@ -1,6 +1,6 @@
 # CAD Workflow HVAC
 
-Windows-first AutoCAD/T30 HVAC design, inspection, calculation, and controlled integration framework.
+Windows-first AutoCAD and Tangent HVAC design, inspection, calculation, and controlled integration framework.
 
 > **Status:** public engineering framework / research software. It is not a construction approval, code-compliance certificate, field survey, or substitute for a licensed engineer.
 
@@ -12,6 +12,14 @@ Windows-first AutoCAD/T30 HVAC design, inspection, calculation, and controlled i
 - Windows integration health checks for Python, AutoCAD, T30, external readers, and agent/MCP connectivity.
 - Controlled staging and evidence boundaries for any future native CAD operation.
 - Skills and validation suites that keep software state, drawing evidence, and engineering conclusions separate.
+
+## Version selection and editable delivery
+
+Use [the compatibility matrix, primary sources and acceptance steps](versioning/native-dwg.md) for the Windows x64 AutoCAD 2021–2025 and Tangent HVAC T20 V10.0 / T30 V1.0 targets. These are verification targets. No live native write was performed for this release.
+
+- Run `tools/workflow.py versions` or MCP `cad_versions` before onboarding. If several products, languages or profiles match, explicitly select the intended combination. Keep offline calculations and ordinary DWG testing available independently.
+- After a fresh project grant, run `tools/workflow.py deliver <absolute-work-copy.dwg>` or MCP `deliver_dwg`. Supply `--generation 30V1` or `20V10` only with known authoring provenance. This creates a new writable AC1032 primary and copies resolved relative DWG references. A missing reader leaves dependency coverage unknown.
+- The candidate remains unverified until a separately authorized, bound trial on a sacrificial copy succeeds. Check `delivery-status` or `dwg_delivery_status` and the exact verified scope. Preserve the native package. Treat T3, earlier formats and plotted previews as optional coordination copies only.
 
 ## Safety and scope
 
@@ -42,12 +50,15 @@ Use Python 3.12 or a compatible supported version. Keep CAD/T30 installation pat
 
 ```powershell
 $env:CAD_WORKFLOW_ROOT = (Get-Location).Path
-$env:T30_INSTALL_ROOT = 'C:\Path\To\Tangent\THvac'
-$env:AUTOCAD_INSTALL_ROOT = 'C:\Path\To\AutoCAD 2024'
+# Set selectors only to resolve actual candidates, for example
+# $env:AUTOCAD_YEAR = '2024'
+# $env:CAD_HVAC_VERSION = 'T30'
 
 py -3.12 -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
-.venv\Scripts\python.exe -I -B -X utf8 tools/server.py
+$env:CAD_WORKFLOW_PYTHON = (Resolve-Path '.venv\Scripts\python.exe').Path
+& $env:CAD_WORKFLOW_PYTHON -I -B -X utf8 tools/workflow.py versions
+& $env:CAD_WORKFLOW_PYTHON -I -B -X utf8 tools/server.py
 ```
 
 The MCP server uses stdio. Connect it through the agent/client configuration rather than exposing a network port. The Windows integration skill is at [`skills/cad-workflow-windows-integration/SKILL.md`](skills/cad-workflow-windows-integration/SKILL.md).
@@ -123,6 +134,8 @@ https://github.com/Rory-X/cad-workflow-hvac.git
 
 四、发现 CAD 和 HVAC 能力
 
+先执行 tools/workflow.py versions 或 cad_versions，按 versioning/native-dwg.md 分层判断离线、普通 DWG、专业读写和关联改图。存在多套安装、语言及配置时请用户选择实际组合，所有进程沿用相同的进程环境。不可复用旧版或其他组合的授权。
+
 不要预设 CAD 品牌、版本或 HVAC 插件名称，按本机实际能力判断：
 
 1. 发现是否存在可用 CAD 环境或已打开的 CAD 会话。
@@ -130,11 +143,11 @@ https://github.com/Rory-X/cad-workflow-hvac.git
 3. 发现是否存在可调用的 HVAC 软件、插件、适配器或项目数据源。
 4. 至少完成一次 HVAC 基础计算或一次授权图纸读取测试。
 5. 让用户指定项目工作副本或隔离测试目录，然后只申请一次项目工作区授权：允许在该范围内持续创建、修改、保存和回读新副本，并完成一次最终写入—保存—回读测试；默认不覆盖原图或操作活动图。
-6. 用户同意后，使用仓库脚本建立本地授权会话，不要求用户输入内部确认口令：
+6. 使用仓库脚本准备授权申请。仅普通 DWG 时省略 --allow-native-cad。
    `skills/cad-workflow-windows-integration/scripts/authorize_project.py --project-root <项目工作副本> --output-root <项目工作副本>/agent-output --project-session --allow-native-cad --json`，这一步只准备一条待用户确认的申请，不创建授权，也不启动 CAD。
 7. 将脚本返回的申请交给用户，用自然语言询问是否允许这一次项目范围授权。用户明确同意后，才运行 `skills/cad-workflow-windows-integration/scripts/final_write_test.py --request-id <申请编号> --decision approve --json`；拒绝则传 `--decision decline`。脚本自动创建隔离合成样图，完成一次写入、保存、只读重开和回读核对；后续同一项目授权会话沿用这次决定，不再要求技术口令。
 8. 只有 CAD 读取、隔离写入回读和 HVAC 基础测试都通过后，才把本机环境标记为可进入工程作业。
-9. 如果本机没有发现 CAD/HVAC 软件环境、许可证或必要的系统级配置，直接阻塞并告诉用户先安装、连接或授权软件，不要自动安装专有软件。
+9. 缺少专业软件、许可或配置时暂停相关路径，保留可用的离线或普通 DWG 能力。不要自动安装专有软件。
 
 五、接管工程项目
 
@@ -154,7 +167,7 @@ https://github.com/Rory-X/cad-workflow-hvac.git
 3. 在用户指定的项目工作副本中创建或修改 CAD 图纸。
 4. 保存新版本，重新打开或回读确认图元、字段、引用和图面变化。
 5. 发现计算、拓扑、标注或图面问题时继续迭代。
-6. 按本机能力生成 DWG、PDF、DXF、计算结果和校验清单等交付物。
+6. 主图默认用 deliver_dwg 生成独立 AC1032 原生副本和外参包。按 versioning/native-dwg.md 对已确认同代的专业环境分阶段执行独立试改，查 dwg_delivery_status。缺证据标未验证，不以 T3、代理显示、普通校样或只读位作验收。
 7. 保存项目状态、设计依据、变更记录、图纸版本和未完成事项，保证后续 Agent 可以继续工作。
 8. 不覆盖原始图纸或用户正在使用的活动文档。
 9. 正式发布、替换原图或对外提交前，向用户请求最终确认。
@@ -197,6 +210,7 @@ Treat the resulting workbench as an engineering production assistant, not as a s
 
 ```powershell
 & $py -I -B -X utf8 -m unittest discover validation
+& $py -I -B -X utf8 -m unittest discover -s validation/t30_native
 & $py -I -B -X utf8 versioning/verify.py
 ```
 

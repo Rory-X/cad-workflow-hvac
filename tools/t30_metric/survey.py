@@ -14,7 +14,7 @@ from t30_placements import store, geometry as g, issues, query as q
 from . import VERSION
 
 SCRIPT = Path(__file__).resolve().with_name("survey.ps1")
-PIN = "d6c672cc27f18494a2fa1d066ccb61a2cddc045210156e2a5a5ad7c76abe397b"
+PIN = "580f9363cc32be5f66d0f03a40a08c46b5da7e83c1361f791caf586be497e01f"
 BASIS = "顶层普通对齐与线性标注的平面端点和缓存文字；不是天正尺寸、视口显示或实物量测。数值比和图名不能确认物理单位、局部缩放、成图比例或自动改值。"
 
 

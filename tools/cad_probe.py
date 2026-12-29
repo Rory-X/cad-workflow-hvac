@@ -8,53 +8,26 @@ import re
 import stat
 import subprocess
 
+import cad_runtime
 import workspace_auth as auth
 
 
 def find_core():
-    """Prefer an explicit installation, otherwise require a unique registered console."""
+    """Authenticate both halves of the chosen AutoCAD installation, without launching it."""
     if os.name != 'nt':
         raise RuntimeError('实机测试需要 Windows。')
-    import winreg
-
-    configured = os.environ.get('AUTOCAD_CORE_CONSOLE')
-    root = os.environ.get('AUTOCAD_INSTALL_ROOT')
-    if configured or root:
-        candidates = {Path(configured) if configured else Path(root)/'accoreconsole.exe'}
-    else:
-        candidates = set()
-        def subkeys(key):
-            return [winreg.EnumKey(key, i) for i in range(winreg.QueryInfoKey(key)[0])]
-        try:
-            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r'SOFTWARE\Autodesk\AutoCAD') as base:
-                for name in subkeys(base):
-                    with winreg.OpenKey(base, name) as release:
-                        for edition in subkeys(release):
-                            try:
-                                with winreg.OpenKey(release, edition) as entry:
-                                    loc = winreg.QueryValueEx(entry, 'AcadLocation')[0]
-                                    path = Path(loc)/'accoreconsole.exe'
-                                    if path.is_absolute() and path.is_file():
-                                        candidates.add(path)
-                            except OSError:
-                                continue
-        except OSError:
-            pass
-    if not candidates:
-        raise RuntimeError('没有找到支持隔离写入的 CAD 后台引擎。')
-    if len(candidates) != 1:
-        raise RuntimeError('发现多个 CAD 安装，请指定要使用哪一个。')
-    exe = auth.safe_path(candidates.pop(), existing=True)
-    auth.check(exe.name.lower() == 'accoreconsole.exe' and exe.is_file() and (exe.parent/'acad.exe').is_file())
+    choice = cad_runtime.select()
+    exe = choice.console
     # Do not run a binary from a checkout, project, PATH or the current directory by name.
     ps = Path(os.environ['ProgramFiles'])/'PowerShell/7/pwsh.exe'
     if not ps.is_file():
         ps = Path(os.environ['SystemRoot'])/'System32/WindowsPowerShell/v1.0/powershell.exe'
-    command = ("$s=Get-AuthenticodeSignature -LiteralPath $env:CAD_WF_CHECK_EXE; "
-               "if($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch '(?:^|, )O=\"?Autodesk, Inc\\.'){exit 1}; "
+    command = ("foreach($f in @($env:CAD_WF_CHECK_EXE,$env:CAD_WF_CHECK_ACAD)){"
+               "$s=Get-AuthenticodeSignature -LiteralPath $f; "
+               "if($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch '(?:^|, )O=\"?Autodesk, Inc\\.'){exit 1}}; "
                "if((Get-Service AdskLicensingService -ErrorAction SilentlyContinue).Status -ne 'Running'){exit 2}")
     result = subprocess.run([str(ps), '-NoProfile', '-NonInteractive', '-Command', command],
-                            env={**os.environ, 'PSModulePath': str(ps.parent/'Modules'), 'CAD_WF_CHECK_EXE': str(exe)}, stdin=subprocess.DEVNULL,
+                            env={**os.environ, 'PSModulePath': str(ps.parent/'Modules'), 'CAD_WF_CHECK_EXE': str(exe), 'CAD_WF_CHECK_ACAD': str(choice.acad)}, stdin=subprocess.DEVNULL,
                             capture_output=True, timeout=25, creationflags=subprocess.CREATE_NO_WINDOW)
     if result.returncode == 2:
         raise RuntimeError('CAD 许可服务未就绪，请先在本机检查许可。')
@@ -67,7 +40,11 @@ def prepare(**options):
         raise RuntimeError('请先补齐项目 Python 依赖。')
     if os.name == 'nt' and importlib.util.find_spec('win32crypt') is None:
         raise RuntimeError('请先补齐 Windows 项目依赖。')
-    return auth.propose(find_core(), **options)
+    exe = find_core()
+    if options.get("allow_native_cad"):
+        import cad_interfaces
+        cad_interfaces.inspect(cad_runtime.select(True))
+    return auth.propose(exe, **options)
 
 
 def _console(g, source, script, *, readonly):
@@ -78,7 +55,8 @@ def _console(g, source, script, *, readonly):
     scr = auth.safe_path(folder/('verify.scr' if readonly else 'write.scr'))
     with scr.open('x', encoding='ascii', newline='\r\n') as stream:
         stream.write(script + '\n_.QUIT\n')
-    argv = [str(exe), '/i', str(src), '/s', str(scr)]
+    auth.check(find_core() == exe, 'CAD 安装已变化。')
+    argv = [str(exe), '/i', str(src), '/s', str(scr), '/l', cad_runtime.select().language]
     if readonly:
         # Core Console's /readonly support varies by installation. Use an OS-level
         # read-only file and a read-only script instead of claiming a flag was honored.
@@ -133,6 +111,7 @@ def _probe(g):
     # therefore proves the branch ran without depending on console echo count.
     auth.check(marker in msg and auth.digest(result) == written
                and auth.digest(seed) == before, '重新打开后图元不匹配。')
+    auth.check_attempt(g)
     return written
 
 

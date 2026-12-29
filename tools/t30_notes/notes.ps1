@@ -6,7 +6,8 @@ param(
 # The public resolver applies narrower allowlists and checks all source hashes.
 $ErrorActionPreference = 'Stop'
 $full = [IO.Path]::GetFullPath($Drawing)
-$allowed = @('CAD_WORKFLOW_ROOT\runs\','CAD_WORKFLOW_ROOT\inbox\')
+$workflowRoot = [IO.Directory]::GetParent($PSScriptRoot).Parent.FullName
+$allowed = @("$workflowRoot\runs\","$workflowRoot\inbox\")
 if (($full -ne $Drawing.Replace('/','\')) -or ($full.Substring(2).Contains(':')) -or !($full.EndsWith('.dwg',[StringComparison]::OrdinalIgnoreCase)) -or !($allowed | Where-Object {$full.StartsWith($_,[StringComparison]::OrdinalIgnoreCase)})) {throw 'drawing path'}
 $it=Get-Item -LiteralPath $full
 if ($it.Length -gt 64MB -or $it.Length -lt 64 -or $it.PSIsContainer){throw 'drawing size'}
@@ -17,7 +18,7 @@ while ($null -ne $it) {
 # Emits only data. Never writes, executes input, initializes AutoCAD or loads third-party files from DWG folders.
 $ErrorActionPreference='Stop';[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
 [Threading.Thread]::CurrentThread.CurrentCulture=[Globalization.CultureInfo]::InvariantCulture
-$dll='CAD_WORKFLOW_ROOT\bin\ACadSharp.dll'
+$dll=Join-Path $workflowRoot 'bin\ACadSharp.dll'
 $expected='35DD60D4F18AC6EEDF5CAF70E279EC572B34548993AAF2B50C8A2BDEAA4EF1F5'
 $lib=[IO.File]::Open($dll,'Open','Read','Read')
 try {

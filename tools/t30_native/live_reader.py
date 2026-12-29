@@ -18,6 +18,7 @@ from typing import Any
 
 from .live_bridge import (
     T30_USER_INI,
+    THVAC_PROFILE,
     acquire_live_com_mutex,
     assess_runtime_dimensions,
     connect_live_t30,
@@ -196,7 +197,7 @@ def inspect_active_document_state(
     license_declaration: dict[str, Any] | None = None,
     authorization_scope: str = "read_only",
     provider: Any = None,
-    ini_path: Path = T30_USER_INI,
+    ini_path: Path | None = T30_USER_INI,
 ) -> dict[str, Any]:
     """Strictly read-only inspection of running AutoCAD + THvac30V1 + active document + 5 orthogonal dimensions."""
     with acquire_live_com_mutex(app_override=app_override):
@@ -217,7 +218,7 @@ def inspect_active_document_state(
                 documents_count=0,
                 active_doc_read_only=None,
                 active_doc_name=None,
-                profile=info["profile"],
+                profile=info["profile"], selected_profile=(info.get("runtime") or {}).get("profile", THVAC_PROFILE),
                 arx_count=info["arx_count"],
                 essentials_loaded=info["essentials_loaded"],
                 license_gate=info,
@@ -274,7 +275,7 @@ def inspect_active_document_state(
         documents_count=info["documents"],
         active_doc_read_only=pre["read_only"],
         active_doc_name=pre["doc_name"],
-        profile=info["profile"],
+        profile=info["profile"], selected_profile=(info.get("runtime") or {}).get("profile", THVAC_PROFILE),
         arx_count=info["arx_count"],
         essentials_loaded=info["essentials_loaded"],
         license_gate=info,
@@ -313,7 +314,7 @@ def read_active_handles(
     *,
     max_handles: int = MAX_READ_HANDLES,
     provider: Any = None,
-    ini_path: Path = T30_USER_INI,
+    ini_path: Path | None = T30_USER_INI,
 ) -> dict[str, Any]:
     """Read a bounded batch of active-document handles via COM HandleToObject (strictly read-only)."""
     require(isinstance(handles, list) and len(handles) > 0, "handles 必须为非空句柄列表")
@@ -382,7 +383,7 @@ def scan_active_hvac_summary(
     max_entities: int = MAX_MODELSPACE_SCAN,
     include_objects: bool = False,
     provider: Any = None,
-    ini_path: Path = T30_USER_INI,
+    ini_path: Path | None = T30_USER_INI,
 ) -> dict[str, Any]:
     """Read-only O(N) _NewEnum census of active ModelSpace native HVAC/water objects & 0.0mm terminal projections."""
     require(type(max_entities) is int and 1 <= max_entities <= MAX_MODELSPACE_SCAN, f"max_entities 必须为 1..{MAX_MODELSPACE_SCAN} 整数")

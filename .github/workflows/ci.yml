@@ -13,14 +13,17 @@ jobs:
         with:
           python-version: '3.12'
       - name: Syntax check
-        run: python - <<'PY'
-import ast
-from pathlib import Path
-for p in Path('.').rglob('*.py'):
-    if any(x in p.parts for x in ('.git', 'venv', 'runs', 'projects')):
-        continue
-    ast.parse(p.read_text(encoding='utf-8'))
-print('syntax ok')
-PY
+        run: |
+          python - <<'PY'
+          import ast
+          from pathlib import Path
+          for p in Path('.').rglob('*.py'):
+              if any(x in p.parts for x in ('.git', 'venv', 'runs', 'projects')):
+                  continue
+              ast.parse(p.read_text(encoding='utf-8'))
+          print('syntax ok')
+          PY
+      - name: Offline compatibility and native delivery
+        run: python -I -B -X utf8 -m unittest discover validation
       - name: Diff check
         run: git diff --check

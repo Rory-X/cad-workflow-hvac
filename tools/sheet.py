@@ -55,7 +55,7 @@ def drawing(folder,calc):
     y3=bottom+9;txt(10,y3,'03   复核条件',4.1,'FRAME');txt(75,y3,'机外静压：'+calc['pressure'],3.5,'ALERT');txt(10,y3+9,'本图仅表达分支关系与风量分配，不表示实际走向、可用净高或工程量；风量与设备接口需按实际工况核定。',3.05)
     if y3<220:
         txt(10,y3+18,'共用一台盘管时须逐房间核对空气回流路径。静压取最不利完整路径，不能把并联支路的阻力相加。',3.05)
-    line(0,259,400,259,'FRAME');txt(10,268,'AutoCAD 2024   /   天正暖通 T30 工作流验证     ·     普通 CAD 图元，不含天正智能构件',3.1,'FRAME');txt(335,268,'SA-01     /     01',3.35,'AIR')
+    line(0,259,400,259,'FRAME');txt(10,268,'CAD Workflow   /   送风系统校样     ·     普通 CAD 图元，不含天正智能构件',3.1,'FRAME');txt(335,268,'SA-01     /     01',3.35,'AIR')
     audit=d.audit();require(not audit.errors and not audit.fixes,'DXF 结构预检不通过')
     d.header['$EXTMIN']=(0,0,0);d.header['$EXTMAX']=(400,277,0);ms.dxf.extmin=(0,0,0);ms.dxf.extmax=(400,277,0)
     dest=folder/'air.dxf';require(not dest.exists(),'任务路径冲突');d.saveas(dest)
@@ -63,6 +63,11 @@ def drawing(folder,calc):
     return dest,len(ms),set(layers)
 
 def deliver(cfg):
+    import workspace_auth as auth
+    auth.require_project()
+    language=cad_runtime.select().language
+    require(language in ('zh-CN','en-US'),'当前语言未适配 PDF 纸张名，请使用普通 DWG 流程')
+    media='ISO full bleed A3 (420.00 x 297.00 '+('毫米' if language=='zh-CN' else 'MM')+')'
     calc=ducts(cfg);folder=rundir();write(folder/'inputs.json',cfg);write(folder/'result.json',calc)
     with (folder/'segments.csv').open('x',encoding='utf-8-sig',newline='') as f:
         writer=csv.writer(f);writer.writerow(['编号','段风量 m³/h','限速 m/s','最小净宽 mm','试选宽 mm','净高 mm','实际风速 m/s','长短边比']);writer.writerows(row.values() for row in calc['segments'])
@@ -70,7 +75,7 @@ def deliver(cfg):
     log=core(folder,'save',dxf,['_.ZOOM','_E','_.SAVEAS','_2018',str(dwg),'_.QUIT'])
     require(dwg.is_file() and dwg.stat().st_size>5000,'DWG 未生成，见 '+str(folder))
     r=scan(str(dwg),'送风系统试算',full=True);require(r['dwgVersion']=='AC1032' and r['textMatchCount']==1 and expected<=set(r['layerDefinitions']) and r['totalRecords']==num,f"DWG 实体或图层回读不符：{r['totalRecords']}/{num}；{r['textMatchCount']}，见 {folder}")
-    log+=core(folder,'plot',dwg,['_.-PLOT','_Y','','DWG To PDF.pc3','ISO full bleed A3 (420.00 x 297.00 毫米)','_M','_L','_N','_W','-9,-9','409,286','_F','_C','_N','.','_Y','_A',str(pdf),'_N','_Y','_.QUIT','_Y'])
+    log+=core(folder,'plot',dwg,['_.-PLOT','_Y','','DWG To PDF.pc3',media,'_M','_L','_N','_W','-9,-9','409,286','_F','_C','_N','.','_Y','_A',str(pdf),'_N','_Y','_.QUIT','_Y'])
     require(pdf.is_file() and pdf.stat().st_size>5000 and digest(dwg)==r['sha256'].lower(),'PDF 未生成或 DWG 变化')
     import pymupdf as mu
     with mu.open(pdf) as doc:
@@ -78,4 +83,4 @@ def deliver(cfg):
         require(len(doc)==1 and all(abs(a-b)<1 for a,b in zip(size,[420,297])) and ink>800,'PDF 页数、尺寸或内容异常')
     verify={'result':'独立校样生成并回读','paper_mm':size,'modelspace_records':num,'dwg_header':r['dwgVersion'],'layers':sorted(expected),'tch_records':r['tchRecords'],'startup_notices':sorted(set(log)),'sha256':{f.name:digest(f) for f in [dwg,dxf,pdf,folder/'result.json',folder/'inputs.json']}}
     write(folder/'verify.json',verify)
-    return {'folder':str(folder),'dwg':str(dwg),'pdf':str(pdf),'check':verify,'flow_m3h':calc['flow_m3h'],'pressure':calc['pressure'],'unresolved':calc['missing']+calc['review'],'scope':calc['scope']}
+    return {'deliverable_eligible':False,'native_hvac':False,'folder':str(folder),'dwg':str(dwg),'pdf':str(pdf),'check':verify,'flow_m3h':calc['flow_m3h'],'pressure':calc['pressure'],'unresolved':calc['missing']+calc['review'],'scope':calc['scope']}

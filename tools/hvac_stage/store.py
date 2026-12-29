@@ -1,5 +1,6 @@
 """Read only fixed, locally curated artifacts; never interpret paths or text as code."""
 
+import os
 import hashlib
 import json
 import math
@@ -132,9 +133,21 @@ def closed(d, required, extra=()):
 
 def run_locked(cmd, seconds=25):
     # Only used with fixed scripts and server-selected argv. Never forward user commands.
+    env = os.environ.copy()
+    env.pop("CAD_WF_SELECTED_TANGENT", None)
+    if "-Drawing" in cmd:
+        drawing = Path(cmd[cmd.index("-Drawing") + 1])
+        if not drawing.is_relative_to(BASE):
+            import cad_runtime
+            import workspace_auth
+            selected = cad_runtime.select(True).hvac.root
+            require(workspace_auth.safe_path(drawing, existing=True).is_relative_to(selected / "Samples"),
+                    "样图不在当前天正安装中")
+            env["CAD_WF_SELECTED_TANGENT"] = str(selected)
     try:
         r = subprocess.run(
             cmd,
+            env=env,
             stdin=subprocess.DEVNULL,
             capture_output=True,
             cwd=BASE,

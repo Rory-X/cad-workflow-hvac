@@ -1,4 +1,3 @@
-import os
 """Identity check only. Not a permission, license, document or quiescence check.
 
 Windows Tool Help API (Microsoft Learn, tlhelp32.h: PROCESSENTRY32W,
@@ -11,8 +10,8 @@ from ctypes import wintypes as w
 from pathlib import Path
 from math import isfinite
 import psutil
+import cad_runtime
 
-IMAGE = Path(os.environ.get("AUTOCAD_EXE", str(Path(os.environ.get("AUTOCAD_INSTALL_ROOT", "")) / "acad.exe")))
 VERSION = "1.16.0"
 
 
@@ -104,7 +103,7 @@ def probe(pid):
     check(
         proc.pid == pid
         and proc.name().casefold() == "acad.exe"
-        and Path(proc.exe()) == IMAGE
+        and Path(proc.exe()) == cad_runtime.select(True).acad
         and proc.is_running(),
         "非本机已核验的 AutoCAD 进程",
     )

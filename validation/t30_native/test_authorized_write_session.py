@@ -13,6 +13,11 @@ from t30_native.guard import CONFIRM_PREPARE, ExecutionGate  # noqa: E402
 
 
 class AuthorizedProjectFlow(unittest.TestCase):
+    def setUp(self):
+        fake = patch.object(auth.cad_runtime, "binding", return_value="1" * 64)
+        fake.start()
+        self.addCleanup(fake.stop)
+
     def _grant(self, root: Path, *, project_session: bool = True):
         engine = root / "engine"
         project = root / "project"

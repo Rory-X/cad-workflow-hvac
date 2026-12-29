@@ -1,14 +1,15 @@
 param([Parameter(Mandatory)][string]$Drawing,[Parameter(Mandatory)][ValidatePattern('^[a-f0-9]{64}$')][string]$Fingerprint)
 $ErrorActionPreference='Stop'
 $abs=[IO.Path]::GetFullPath($Drawing)
-if($Drawing.Replace('/','\') -ne $abs -or -not $abs.EndsWith('.dwg',[StringComparison]::OrdinalIgnoreCase) -or $abs.Substring(2).Contains(':') -or -not (@('CAD_WORKFLOW_ROOT\inbox\','CAD_WORKFLOW_ROOT\runs\','CAD_WORKFLOW_ROOT\projects\SampleProject\','CAD_WORKFLOW_ROOT\validation\t30_h13\20261213-verified\DWG\') | Where-Object {$abs.StartsWith($_,[StringComparison]::OrdinalIgnoreCase)})){throw 'unsupported path'}
+$workflowRoot = [IO.Directory]::GetParent($PSScriptRoot).Parent.FullName
+if($Drawing.Replace('/','\') -ne $abs -or -not $abs.EndsWith('.dwg',[StringComparison]::OrdinalIgnoreCase) -or $abs.Substring(2).Contains(':') -or -not (@("$workflowRoot\inbox\","$workflowRoot\runs\","$workflowRoot\projects\SampleProject\","$workflowRoot\validation\t30_h13\20261213-verified\DWG\") | Where-Object {$abs.StartsWith($_,[StringComparison]::OrdinalIgnoreCase)})){throw 'unsupported path'}
 $item=Get-Item -LiteralPath $abs
 if($item.Length -gt 64MB -or $item.Length -lt 64){throw 'file size'}
 while($item){if($item.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'junction'};if($item.PSIsContainer){$item=$item.Parent}else{$item=$item.Directory}}
 # Emits only data. Never writes, executes input, initializes AutoCAD or loads third-party files from DWG folders.
 $ErrorActionPreference='Stop';[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
 [Threading.Thread]::CurrentThread.CurrentCulture=[Globalization.CultureInfo]::InvariantCulture
-$dll='CAD_WORKFLOW_ROOT\bin\ACadSharp.dll'
+$dll=Join-Path $workflowRoot 'bin\ACadSharp.dll'
 $expected='35DD60D4F18AC6EEDF5CAF70E279EC572B34548993AAF2B50C8A2BDEAA4EF1F5'
 $lib=[IO.File]::Open($dll,'Open','Read','Read')
 try {

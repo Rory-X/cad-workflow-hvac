@@ -1,8 +1,10 @@
-"""Real AutoCAD 2024 + Tangent T30 (THvac30V1) COM/LISP/ARX execution bridge (strictly gated)."""
+"""Selected AutoCAD + Tangent HVAC COM/LISP/ARX execution bridge (strictly gated)."""
 
 from __future__ import annotations
 
 import contextlib
+import cad_runtime
+import cad_interfaces
 import math
 import os
 from pathlib import Path
@@ -23,18 +25,8 @@ from .model import (
     sha256_file,
 )
 
-T30_ROOT = Path(os.environ.get("T30_INSTALL_ROOT", ""))
-T30_ARX_DIR = T30_ROOT / "sys24x64"
-T30_USER_INI = T30_ROOT / "sys/ThvacUserData.ini"
-ESSENTIAL_ARX = frozenset(
-    {
-        "tch_kernal.arx",
-        "tch_hvaccmd.arx",
-        "tch_pipebase.arx",
-        "tch_initstart.arx",
-        "tch_hvactoolcmd.arx",
-    }
-)
+T30_USER_INI = None  # Resolve only after unambiguous selection. Never look in cwd.
+ESSENTIAL_ARX = frozenset(cad_runtime.ARX)
 COM_MUTEX_NAME = r"Local\CadWorkflowT30S1Lab"
 
 class SideEffectOutcomeUnknownError(RuntimeError):
@@ -500,7 +492,8 @@ def probe_local_licensing_metadata() -> dict[str, Any]:
     try:
         import winreg
 
-        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Tangent\THvac\30V1\License") as key:
+        generation = cad_runtime.select(True).hvac.generation
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, rf"SOFTWARE\Tangent\THvac\{generation}\License") as key:
             for val_name in ("Mode", "Server", "UserName"):
                 try:
                     v, _t = winreg.QueryValueEx(key, val_name)
@@ -523,6 +516,7 @@ def assess_runtime_dimensions(
     active_doc_read_only: bool | None,
     active_doc_name: str | None = None,
     profile: str = THVAC_PROFILE,
+    selected_profile: str = THVAC_PROFILE,
     arx_count: int = 0,
     essentials_loaded: bool = False,
     license_gate: dict[str, Any] | None = None,
@@ -577,7 +571,7 @@ def assess_runtime_dimensions(
             "registry_license_mode": t_reg.get("Mode"),
             "registry_user_configured": bool(t_reg.get("UserName_configured", False)),
             "registry_user_masked": t_reg.get("UserName_masked"),
-            "operational": bool(essentials_loaded and profile == THVAC_PROFILE),
+            "operational": bool(essentials_loaded and profile == selected_profile),
         },
         "user_task_authorization_scope": {
             "scope": authorization_scope,
@@ -606,8 +600,13 @@ COM_PROPS = {
 }
 
 
-def read_t30_ini_presets(ini_path: Path = T30_USER_INI) -> dict[str, Any]:
+def read_t30_ini_presets(ini_path: Path | None = T30_USER_INI) -> dict[str, Any]:
     """Read Tangent T30 ThvacUserData.ini presets without mutating anything."""
+    if ini_path is None:
+        try:
+            ini_path = cad_runtime.select(True).ini
+        except RuntimeError:
+            return {"exists": False, "duct_layout": {}, "equipment_connect": {}}
     if not ini_path.is_file():
         return {"exists": False, "duct_layout": {}, "equipment_connect": {}}
     text = ini_path.read_text(encoding="gbk", errors="replace")
@@ -677,7 +676,7 @@ def wait_idle(app: Any, timeout_s: float = 30.0) -> None:
     raise TimeoutError("CAD 未在限定时间内返回空闲状态，停止且不重发命令")
 
 
-def _enum_loaded_t30_arx(pid: int) -> set[str]:
+def _enum_loaded_t30_arx(pid: int, directory: Path) -> set[str]:
     import win32api
     import win32process
 
@@ -685,12 +684,12 @@ def _enum_loaded_t30_arx(pid: int) -> set[str]:
     try:
         files: set[Path] = set()
         for mod in win32process.EnumProcessModules(hproc):
-            try:
-                files.add(Path(win32process.GetModuleFileNameEx(hproc, mod)))
-            except win32api.error as err:
-                if err.winerror not in (6, 126, 299):
-                    raise
-        return {p.name.lower() for p in files if p.parent == T30_ARX_DIR and p.suffix.lower() == ".arx"}
+            files.add(Path(win32process.GetModuleFileNameEx(hproc, mod)))
+        require(all(p.parent == directory for p in files if p.name.lower() in ESSENTIAL_ARX)
+                and all(p == directory / f"tch10_PipeBaseCom{directory.name[3:5]}.dll"
+                        for p in files if re.fullmatch(r"tch\d+_pipebasecom\d+\.dll", p.name, re.I)),
+                "宿主已混载其他版本天正模块")
+        return {p.name.lower() for p in files if p.parent == directory and p.suffix.lower() == ".arx"}
     finally:
         win32api.CloseHandle(hproc)
 
@@ -704,17 +703,24 @@ def connect_live_t30(
     license_basis: str = "",
     license_declaration: dict[str, Any] | None = None,
     provider: Any = None,
-    ini_path: Path = T30_USER_INI,
+    ini_path: Path | None = T30_USER_INI,
 ) -> tuple[Any, dict[str, Any]]:
-    """Bind to running AutoCAD 2024 + THvac30V1 (fail-closed on hard negative signals, uncorroborated trial, & elevation)."""
+    """Bind to the selected running AutoCAD + HVAC profile (fail-closed on hard negative signals, uncorroborated trial, & elevation)."""
     win_title: str | None = None
+    choice = None
     if app_override is None:
+        require(provider is None, "实机禁止替换宿主身份提供方")
+        from cad_probe import find_core
+        choice = cad_runtime.select(True)
+        require(find_core() == choice.console, "签名或安装路径不一致")
+        cad_interfaces.inspect(choice)
+        ini_path = choice.ini
         import pythoncom
         import win32com.client.dynamic as dyn
         import win32gui
         import win32process
 
-        ptr = pythoncom.GetActiveObject("AutoCAD.Application.24.3").QueryInterface(pythoncom.IID_IDispatch)
+        ptr = pythoncom.GetActiveObject(choice.adapter.progid).QueryInterface(pythoncom.IID_IDispatch)
         app = dyn.Dispatch(ptr)
         hwnd = int(wait_read(lambda: app.HWND, 5.0))
         pid = int(win32process.GetWindowThreadProcessId(hwnd)[1])
@@ -761,12 +767,20 @@ def connect_live_t30(
                 f"实机 Autodesk Licensing Service 未运行（status={adsk_svc!r}），拒绝写入连接"
             )
 
-    require(acad_ver.startswith("24.3") and Path(full_name) == ACAD_IMAGE, f"非本机已验证 AutoCAD 2024: {acad_ver}")
-    require(profile == THVAC_PROFILE, f"需要 {THVAC_PROFILE} 配置，实际={profile}")
+    release = choice.host.release if choice else "24.3"
+    expected_image = choice.acad if choice else ACAD_IMAGE
+    expected_profile = choice.profile if choice else THVAC_PROFILE
+    require(re.match(re.escape(release) + r"(?:\D|$)", acad_ver) and Path(full_name) == expected_image,
+            "实际宿主与选定 AutoCAD 安装不符")
+    require(profile == expected_profile, "当前 CAD 配置与选定专业组合不符")
+    if choice:
+        require(verify_arx, "实机连接必须验证天正模块")
+        require(int(app.LocaleID) == int(choice.host.product.split(":")[-1], 16),
+                "COM 语言与选定产品不符")
 
     if verify_arx:
         if app_override is None:
-            loaded_arx = _enum_loaded_t30_arx(pid)
+            loaded_arx = _enum_loaded_t30_arx(pid, choice.modules)
         else:
             loaded_arx = {m.lower() for m in getattr(app, "loaded_arx", ESSENTIAL_ARX)}
         missing_arx = sorted(ESSENTIAL_ARX - loaded_arx)
@@ -780,6 +794,8 @@ def connect_live_t30(
     presets = read_t30_ini_presets(ini_path)
     info = {
         "connected": True,
+        "runtime": choice.summary() if choice else None,
+        "runtime_id": choice.fingerprint() if choice else None,
         "pid": identity["pid"],
         "host_started": identity["host_started"],
         "hwnd": hwnd,
@@ -819,9 +835,9 @@ def probe_live_t30(
     license_basis: str = "",
     license_declaration: dict[str, Any] | None = None,
     provider: Any = None,
-    ini_path: Path = T30_USER_INI,
+    ini_path: Path | None = T30_USER_INI,
 ) -> dict[str, Any]:
-    """Strictly read-only probe of AutoCAD 2024 + T30. NEVER opens/closes/modifies any document or treats caption alone as license proof."""
+    """Strictly read-only probe of the selected CAD/HVAC runtime. NEVER opens/closes/modifies any document or treats caption alone as license proof."""
     app, info = connect_live_t30(
         app_override=app_override,
         verify_arx=verify_arx,
@@ -865,6 +881,7 @@ def probe_live_t30(
         active_doc_read_only=active_doc_ro,
         active_doc_name=active_doc_name,
         profile=info["profile"],
+        selected_profile=(info.get("runtime") or {}).get("profile", THVAC_PROFILE),
         arx_count=info["arx_count"],
         essentials_loaded=info["essentials_loaded"],
         license_gate={
@@ -883,8 +900,12 @@ def probe_live_t30(
         "active_document": active_doc_meta,
         "runtime_dimensions": dimensions,
         "can_write": False,
-        "ready_for_zero_doc_write": ready_zero_doc,
-        "scope": "只读探测 AutoCAD 2024 + THvac30V1 宿主身份、六态许可兼容性、五维运行状态、ARX、INI 预设与文档数，不触碰任何已开图纸。",
+        "session_preconditions_met": ready_zero_doc,
+        "ready_for_zero_doc_write": ready_zero_doc and (app_override is not None or (
+            info["runtime"]["generation"] == "30V1" and info["runtime"]["release"] == "24.3"
+            and info["runtime"]["language"] == "zh-CN" and info["profile"] == THVAC_PROFILE)),
+        "native_write_verified": False,
+        "scope": "只读探测 选定 AutoCAD + 天正暖通宿主身份、六态许可兼容性、五维运行状态、ARX、INI 预设与文档数，不触碰任何已开图纸。",
     }
 
 
@@ -940,7 +961,7 @@ def guard_active_doc(
     require(ro_flag == read_only, f"文档只读状态不符: 期望 {read_only}")
     vars_ok = wait_read(
         lambda: (
-            str(doc.GetVariable("CPROFILE")) == THVAC_PROFILE
+            str(doc.GetVariable("CPROFILE")) == (THVAC_PROFILE if provider else cad_runtime.select(True).profile)
             and not str(doc.GetVariable("CMDNAMES"))
             and int(doc.GetVariable("CMDACTIVE")) == 0
             and int(doc.GetVariable("INSUNITS")) == 4

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import cad_runtime
 import ctypes as c
 from ctypes import wintypes as w
 import hmac
@@ -244,7 +245,8 @@ def verify_host_identity(
     p2 = prov.probe(expected_pid)
 
     require(p1 == p2, "两次快照间宿主身份发生变化")
-    require(p1["running"] and Path(p1["exe"]) == ACAD_IMAGE, "非本机已核验 AutoCAD 2024 可执行文件")
+    expected_image = ACAD_IMAGE if provider is not None else cad_runtime.select(True).acad
+    require(p1["running"] and Path(p1["exe"]) == expected_image, "AutoCAD 可执行文件与选定安装不一致")
     require(p1["elevated"] is False, "拒绝提权状态的宿主进程")
     if expected_started is not None:
         require(p1["start_ms"] == expected_started, "宿主启动时间与授权不一致（疑似 PID 复用）")
@@ -295,7 +297,8 @@ class ZeroDocLock:
         doc_count = _host_doc_count(self.host_obj)
         require(doc_count == 0, f"需要零文档会话，当前打开文档数={doc_count}")
         require(getattr(self.host_obj, "elevated", False) is False, "宿主权限异常")
-        require(_host_profile(self.host_obj) == THVAC_PROFILE, "需要 THvac30V1 配置")
+        expected_profile = THVAC_PROFILE if self.provider is not None else cad_runtime.select(True).profile
+        require(_host_profile(self.host_obj) == expected_profile, "专业配置不符")
         require(_host_is_quiescent(self.host_obj) is True, "宿主非空闲状态")
         if hasattr(self.host_obj, "cmdnames"):
             require(

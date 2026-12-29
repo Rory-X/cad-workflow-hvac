@@ -10,7 +10,7 @@ from t30_disk import store
 from t30_local.model import handle, valid_hash
 
 BRIDGE = Path(__file__).resolve().with_name("links.ps1")
-BRIDGE_SHA = "4521044fc691abdfe4dbe309bdbe98684d63480064103230d707b54d5e4ca0c8"
+BRIDGE_SHA = "c3d1f78dc1c7b611df214a74ba853bf03a8ee6a17e167ce0f448eae300eb973a"
 DLL_SHA = "35dd60d4f18ac6eedf5caf70e279ec572b34548993aaf2b50c8a2bdeaa4ef1f5"
 TAG = "TCH_HVACDIMENSION"
 DUCT = "TCH_DBHVACDUCT"

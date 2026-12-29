@@ -10,7 +10,7 @@ from t30_local.model import fingerprint
 from . import QUEUE
 
 BRIDGE = Path(__file__).resolve().with_name("declarations.ps1")
-BRIDGE_SHA = "99b8ace4d41b38ea1db1cc3b612c321723bc17948a1f248cbb2e8ff3eb6868f9"
+BRIDGE_SHA = "6cc928d8147a1ed9ad681bb3b772ab8f434ccb319011145b2b2d61ac48a2f0f9"
 META = "d31b7759f9746571f60046af0c58035820a2289db1c4d441e3abeb9c725788ee"
 PROFILES = {
     "TCH_DBHVACDUCT": ("IHvacDuctEntity", "8962fab0-880f-432d-98e6-1087349016ca", {"duct": 1}),

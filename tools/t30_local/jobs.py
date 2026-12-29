@@ -173,6 +173,7 @@ def status(job_id):
     state = "preview_only" if plan["backend"] == "plan_only" else "staged"
     key = plan["plan_sha256"]
     ret = dict(
+        deliverable_eligible=False,
         job_id=job_id,
         folder=str(folder),
         plan_sha256=key,
@@ -422,6 +423,7 @@ def apply(job_id, plan_sha256, confirmation=None, expected_pid=None):
                                           native_edit=False, notices=notices))
         out = status(job_id)
         require(out['verified_output'] is True, '独立副本回读未通过')
+        out.update(deliverable_eligible=False, native_delivery='unverified')
         out['project_result'] = access.export_verified(resolve(plan['source']), folder, grant.binding,
                                                       out['receipt']['result_sha256'], native=native)
         return out

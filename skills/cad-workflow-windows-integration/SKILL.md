@@ -72,6 +72,10 @@ description: 将 CAD Workflow HVAC 接入 Windows 本机并配置为可持续运
 
 ### 4. 发现 CAD 和 HVAC 能力
 
+先运行 `tools/workflow.py versions` 或 MCP `cad_versions`，看 [多版本矩阵及验收流程](../../versioning/native-dwg.md)。分开记录离线、普通 DWG、专业读取、写入及联动证据。不要仅用安装目录、某个 Profiles 键或文件头判断可写。多版本先选宿主年份、产品与语言，再按注册的模块搜索路径选择天正代际和配置。明确选择未匹配时停止对应操作。CLI 和 MCP 继承相同的进程环境。
+
+`AUTOCAD_INSTALL_ROOT`、`AUTOCAD_YEAR`、`AUTOCAD_PRODUCT`、`AUTOCAD_LANGUAGE`、`CAD_HVAC_VERSION`、`CAD_HVAC_PROFILE` 只用于限选；不要改注册表。签名、许可、ARX、接口和实机重开证据逐层核实。v3 申请不沿用历史批准，机器、程序或配置变化后重新申请。只做普通图时省略 `--allow-native-cad`。
+
 不预设品牌、版本或插件名称，按能力发现结果建立内部能力矩阵：
 
 - **CAD 可发现**：本机存在可用 CAD 环境或已打开的 CAD 会话。
@@ -91,7 +95,7 @@ description: 将 CAD Workflow HVAC 接入 Windows 本机并配置为可持续运
 6. 用户明确同意后才调用 `scripts/final_write_test.py --request-id <申请编号> --decision approve --json`；拒绝则传 `--decision decline`。脚本完成隔离写入—保存—只读重开—回读测试；原生适配器可用时再追加原生回读，否则保留“原生未验证”状态；
 7. 最后进入工程项目接管。
 
-如果 CAD/HVAC 软件本体、许可证或系统级配置缺失，直接阻塞并向用户说明，不自动安装专有软件或修改系统级配置。
+缺少软件、许可或配置时只阻塞依赖它的能力。保留可用的离线计算或普通 DWG 试验，不自动安装专有软件或修改系统级配置。
 
 ### 5. 接管工程项目
 
@@ -113,7 +117,7 @@ description: 将 CAD Workflow HVAC 接入 Windows 本机并配置为可持续运
 3. 在项目工作副本中创建或修改 CAD 图纸。
 4. 保存新版本，重新打开或回读确认图元、字段、引用和图面变化。
 5. 发现计算、拓扑、标注或图面问题时回到设计步骤迭代。
-6. 按环境能力生成 DWG、PDF、DXF、计算结果和校验清单等交付物。
+6. 默认 `deliver_dwg` 从已保存且关闭的项目工作副本制作独立 AC1032 主图和相对外参包。仅在有成图记录时传 `generation=20V10` 或 `30V1`，代际未知或不一致不做原生试改。检查源图是否本已缺失设备、参数、拓扑或关联。照[验收步骤](../../versioning/native-dwg.md)复核冻结计划与本次许可、空会话，单独批准后仅在试验副本验证，查 `dwg_delivery_status`。限定回执范围，缺证据标未验证。普通校样、T3、降版、PDF 只作可选辅助。
 7. 维护项目变更记录和未完成事项，保证下一次 Agent 接入时可以继续工作。
 8. 正式发布、替换原图或对外提交前，向用户请求最终确认。
 

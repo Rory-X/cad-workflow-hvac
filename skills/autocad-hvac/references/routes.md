@@ -3,8 +3,9 @@
 默认使用 `autocad_hvac`。以下为 PowerShell 参数示例，需遵守任务所在环境的非交互隐藏窗口规则。启动器读 `CAD_WORKFLOW_ROOT` 内脚本，不要求当前目录，也不依赖全局 Python 包。
 
 ```powershell
-$py='CAD_WORKFLOW_ROOT\venv\Scripts\python.exe'
-$app='CAD_WORKFLOW_ROOT\tools\workflow.py'
+$py=$env:CAD_WORKFLOW_PYTHON
+$app=Join-Path $env:CAD_WORKFLOW_ROOT 'tools/workflow.py'
+& $py -I -B -X utf8 $app versions
 & $py -I -B -X utf8 $app doctor
 & $py -I -B -X utf8 $app search '风管 水力' --section 天正命令
 & $py -I -B -X utf8 $app inspect SampleProject --layer 通风空调系统 --find 办公室
@@ -16,7 +17,9 @@ $app='CAD_WORKFLOW_ROOT\tools\workflow.py'
 & $py -I -B -X utf8 $app state CAD_WORKFLOW_ROOT\cases\state.json
 ```
 
-用户要求校样时：`& $py -I -B -X utf8 $app sheet CAD_WORKFLOW_ROOT\cases\office.json`。完整示例项目示例：`& $py -I -B -X utf8 $app SampleProject`。所有出图均在新建的 `runs\日期时间-短标识`。仅需计算时不要调用这两个命令。自行输入采用 `inbox` 下新文件，JSON 不支持任意程序、CAD 命令、目标目录或口令字段。
+原生交付按[版本与验收说明](../../../versioning/native-dwg.md)在项目授权后使用 `deliver`，独立包位于授权输出子树内。源图的代际不明时只出未验证候选。
+
+仅在项目授权有效且用户要求普通校样时调用`& $py -I -B -X utf8 $app sheet CAD_WORKFLOW_ROOT\cases\office.json`。完整示例项目示例：`& $py -I -B -X utf8 $app SampleProject`。普通校样位于新建的 `runs\日期时间-短标识`。仅需计算时不要调用这两个命令。自行输入采用 `inbox` 下新文件，JSON 不支持任意程序、CAD 命令、目标目录或口令字段。
 
 天正命令定位：`FGSL` 风管水力，`SGSL` 水管水力，`FPJS` 风盘计算，`FYFQ` 防烟分区，`FPYJS` 防排烟计算，`CLTJ` 材料统计。用知识库查证：不要把 `FHFP` 当风机盘管配风。`THvac30V1` 的菜单存在不能证明命令运行成功。需要专业属性时，在天正打开获准工作副本，对照房间、构件、系统计算书和材料表，记录复核证据。
 

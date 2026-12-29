@@ -6,9 +6,9 @@
 2. Git/源码状态：记录 `HEAD`、分支、标签、工作树差异；不要把未提交修改默认为稳定版本。
 3. Python 运行时：优先 `CAD_WORKFLOW_ROOT/venv/Scripts/python.exe -I -B -X utf8`；验证 `sys.flags.isolated`、`dont_write_bytecode`、UTF-8 模式和解释器绝对路径。
 4. 依赖包：按锁文件和实际 import 分列；版本缺失或包名映射失败要报告，不要自动升级。
-5. AutoCAD/T30：文件路径、版本、Profile、ARX、INI、ACadSharp 和 PowerShell 隐藏执行入口。
+5. 运行 `authorize_project.py --versions` 或 MCP `cad_versions`，按[交付矩阵](../../../versioning/native-dwg.md)检查宿主、语言、配置、ARX、INI、接口、ACadSharp 和隐藏执行入口。多套组合由用户选择，授权随环境变化失效。
 6. agent/MCP：技能可见性、`tools/server.py` 导入、`t30_native/reader.py --list`、`cad_doctor`，不附着活动图。
-7. 图纸/工程：仅授权副本，先 SHA，再读取，再绑定，再复算，再出反馈。
+7. 仅处理项目授权副本，先核源文件和依赖，再读取、绑定、复算。主图走 `deliver_dwg`。只有独立试改重开和 `dwg_delivery_status` 均通过才报告对应范围的证据。
 
 ## Windows 安全要求
 

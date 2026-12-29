@@ -15,7 +15,8 @@ from typing import Any
 VERSION = "1.0.0"
 BASE = Path(os.environ.get("CAD_WORKFLOW_ROOT", Path(__file__).resolve().parents[2]))
 PYTHON_EXE = Path(os.environ.get("CAD_WORKFLOW_PYTHON", str(BASE / "venv/Scripts/python.exe")))
-ACAD_IMAGE = Path(os.environ.get("AUTOCAD_EXE", str(Path(os.environ.get("AUTOCAD_INSTALL_ROOT", "")) / "acad.exe")))
+# Deterministic simulation defaults only. Real processes use cad_runtime.select(True).
+ACAD_IMAGE = Path("simulated/acad.exe")
 THVAC_PROFILE = "THvac30V1"
 
 # Safety invariants: never touch live acad.exe PID -1 or retired H14/H15 tickets/jobs.

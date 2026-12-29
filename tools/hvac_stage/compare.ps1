@@ -2,7 +2,8 @@ param([Parameter(Mandatory)][string]$BaseFile,[Parameter(Mandatory)][string]$Oth
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false)
 [System.Text.Encoding]::RegisterProvider([System.Text.CodePagesEncodingProvider]::Instance)
-$dll='CAD_WORKFLOW_ROOT\bin\ACadSharp.dll'
+$workflowRoot = [IO.Directory]::GetParent($PSScriptRoot).Parent.FullName
+$dll=Join-Path $workflowRoot 'bin\ACadSharp.dll'
 if((Get-FileHash -LiteralPath $dll).Hash -ne '35DD60D4F18AC6EEDF5CAF70E279EC572B34548993AAF2B50C8A2BDEAA4EF1F5'){throw 'reader'}
 [void][Reflection.Assembly]::LoadFrom($dll)
 function Read-Top([string]$name) {
